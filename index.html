@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Квест ХНУРЕ G20 — Спеціальність «Видавництво та поліграфія»</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            nureDark: '#0B1120',
+            nureCard: '#131C31',
+            nureCyan: '#00D2FF',
+            nureMagenta: '#FF2E93',
+            nureYellow: '#FFD600',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0B1120;
+      color: #F8FAFC;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 210, 255, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(255, 46, 147, 0.12), transparent 35%),
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      overflow-x: hidden;
+    }
+
+    /* Анімація спливаючих балів */
+    @keyframes floatScore {
+      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      50% { opacity: 1; transform: translateY(-28px) scale(1.15); }
+      100% { opacity: 0; transform: translateY(-55px) scale(1); }
+    }
+    .score-popup {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 900;
+      font-size: 1.5rem;
+      color: #FFD600;
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.85), 0 0 12px rgba(255, 214, 0, 0.6);
+      animation: floatScore 1.3s ease-out forwards;
+    }
+
+    /* Поліграфічні приводні мітки */
+    .crop-mark {
+      position: relative;
+    }
+    .crop-mark::before, .crop-mark::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-color: rgba(0, 210, 255, 0.45);
+      pointer-events: none;
+    }
+    .crop-mark::before {
+      top: -4px; left: -4px;
+      border-top: 2px solid; border-left: 2px solid;
+    }
+    .crop-mark::after {
+      bottom: -4px; right: -4px;
+      border-bottom: 2px solid; border-right: 2px solid;
+    }
+
+    /* Кастомний скролбар */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #0B1120; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #00D2FF; }
+
+    canvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ======================================================================
+       ВЕРХНІЙ HUD (ТАЙМЕР, БАЛИ, ПРОГРЕС ЕТАПІВ, ЗВУК)
+       ====================================================================== -->
+  <header id="game-hud" class="hidden sticky top-0 z-40 bg-nureDark/90 backdrop-blur-md border-b border-white/10 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Логотип та поточна місія -->
+      <div class="flex items-center gap-3">
+        <button onclick="returnToMenu()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-nureCyan border border-white/10 transition">
+          ← Меню місій
+        </button>
+        <div>
+          <div id="hud-mission-title" class="font-extrabold text-sm sm:text-base text-white">Місія 1</div>
+          <div id="hud-stage-indicator" class="text-xs font-mono text-nureYellow">Етап 1 / 10</div>
+        </div>
+      </div>
+
+      <!-- 10 точок прогресу етапів -->
+      <div id="hud-dots" class="hidden md:flex items-center gap-1.5"></div>
+
+      <!-- Метрики: Таймер, Бали, Звук -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="px-3 py-1.5 rounded-xl bg-nureCard border border-white/10 flex items-center gap-2">
+          <span class="text-xs text-slate-400 font-mono">ЧАС:</span>
+          <span id="hud-timer" class="font-mono font-bold text-sm sm:text-base text-nureCyan">00:00</span>
+        </div>
+
+        <div class="px-3 py-1.5 rounded-xl bg-nureCard border border-nureYellow/40 flex items-center gap-2">
+          <span class="text-xs text-slate-400 font-mono">БАЛИ:</span>
+          <span id="hud-score" class="font-mono font-extrabold text-sm sm:text-base text-nureYellow">0</span>
+        </div>
+
+        <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-nureCard hover:bg-slate-800 border border-white/10 text-sm font-mono transition" title="Звукові ефекти">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       ГОЛОВНИЙ КОНТЕЙНЕР ЗАСТОСУНКУ
+       ====================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ====================================================================
+         ЕКРАН 0: ГОЛОВНЕ МЕНЮ (HERO START SCREEN З ОБОВ'ЯЗКОВИМИ НАПИСАМИ)
+         ==================================================================== -->
+    <section id="screen-home" class="space-y-8">
+      <!-- Герой-банер -->
+      <div class="crop-mark rounded-3xl bg-gradient-to-br from-nureCard via-[#11192E] to-[#1A132B] border border-white/15 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+        <!-- Декоративні CMYK кола -->
+        <div class="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-nureCyan/15 blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-20 left-1/3 w-72 h-72 rounded-full bg-nureMagenta/15 blur-3xl pointer-events-none"></div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div class="space-y-4 max-w-3xl">
+            <!-- Бейдж університету -->
+            <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-nureCyan/40 text-xs sm:text-sm font-mono">
+              <span class="px-2 py-0.5 rounded bg-nureCyan text-nureDark font-black">ХНУРЕ</span>
+              <span class="text-slate-200 font-semibold">Кафедра медіасистем та технологій</span>
+            </div>
+
+            <!-- Обов'язковий заголовок спеціальності -->
+            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight text-white">
+              Спеціальність <span class="text-transparent bg-clip-text bg-gradient-to-r from-nureCyan via-nureYellow to-nureMagenta">G20 «Видавництво та поліграфія»</span>
+            </h1>
+
+            <!-- Обов'язковий слоган -->
+            <div class="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-nureMagenta/20 to-nureCyan/20 border-l-4 border-nureYellow">
+              <p class="text-lg sm:text-2xl font-extrabold text-nureYellow tracking-wide">
+                🚀 Масштабуємо справжні таланти
+              </p>
+            </div>
+
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+              Привіт, майбутній студент ХНУРЕ! Пройди <strong>3 інтерактивні медіа-місії (30 етапів)</strong> разом із кібер-наставником <strong>Максом-Пікселем</strong>: бігай 2D-лабораторіями, приборкай нейромережі, рятуй макети від «муару» та стань легендою поліграфії й цифрового дизайну ще до вступу!
+            </p>
+          </div>
+
+          <!-- Картка гравця та загального прогресу -->
+          <div class="w-full lg:w-80 bg-nureDark/80 border border-white/15 rounded-2xl p-5 space-y-4 shrink-0">
+            <div>
+              <label for="player-name-input" class="block text-xs font-mono uppercase text-nureCyan mb-1.5">
+                Твій нікнейм / ім'я абітурієнта:
+              </label>
+              <input
+                type="text"
+                id="player-name-input"
+                placeholder="Напр.: Кібер_Дизайнер_11Б"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-nureCard border border-white/20 text-white text-sm font-semibold focus:outline-none focus:border-nureCyan"
+              />
+            </div>
+
+            <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+              <div class="flex justify-between text-xs font-mono">
+                <span class="text-slate-400">Пройдено місій:</span>
+                <span id="home-missions-done" class="text-emerald-400 font-bold">0 / 3</span>
+              </div>
+              <div class="flex justify-between text-xs font-mono">
+                <span class="text-slate-400">Загальний рейтинг:</span>
+                <span id="home-total-score" class="text-nureYellow font-bold">0 балів</span>
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-400 flex items-center gap-2">
+              <span>🎮</span>
+              <span>Обирай будь-яку місію нижче або проходь по черзі!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Картки 3-х місій -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Місія 1 -->
+        <div class="rounded-2xl bg-nureCard border border-nureCyan/30 hover:border-nureCyan p-6 flex flex-col justify-between transition duration-200 hover:-translate-y-1 shadow-xl">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-nureCyan/20 text-nureCyan font-mono text-xs font-bold">МІСІЯ 01 • 10 ЕТАПІВ</span>
+              <span id="badge-m1" class="text-xs font-mono text-slate-400">Рекорд: 0</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-white">«Колір, ШІ та Візуальний Хаос»</h2>
+            <p class="text-sm text-slate-300">
+              Дизайн, колориметрія та нейромережі: збери CMYK-зразки у 2D-лабораторії, викрий 6-палих ШІ-мутантів, приборкай Comic Sans та виграй батл із дедлайном!
+            </p>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🕹️ 2D-Світ x2</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🤖 AI-Детектор</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🎨 RGB/CMYK</span>
+            </div>
+          </div>
+          <button onclick="startMission(1)" class="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-nureCyan to-sky-500 text-nureDark font-extrabold text-sm hover:brightness-110 transition shadow-lg shadow-nureCyan/20">
+            ▶ ГРАТИ В МІСІЮ 1
+          </button>
+        </div>
+
+        <!-- Місія 2 -->
+        <div class="rounded-2xl bg-nureCard border border-nureMagenta/30 hover:border-nureMagenta p-6 flex flex-col justify-between transition duration-200 hover:-translate-y-1 shadow-xl">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-nureMagenta/20 text-nureMagenta font-mono text-xs font-bold">МІСІЯ 02 • 10 ЕТАПІВ</span>
+              <span id="badge-m2" class="text-xs font-mono text-slate-400">Рекорд: 0</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-white">«Поліграфічний Детектив»</h2>
+            <p class="text-sm text-slate-300">
+              Від пікселя до книги: пройди друкарський цех, врятуй листівку від гільйотини, прибери муар під оптичною лупою, збери зошит і запусти офсетний тираж!
+            </p>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🕹️ 2D-Цех x2</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🔍 Оптична лупа</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">✂️ Гільйотина</span>
+            </div>
+          </div>
+          <button onclick="startMission(2)" class="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-nureMagenta to-pink-600 text-white font-extrabold text-sm hover:brightness-110 transition shadow-lg shadow-nureMagenta/20">
+            ▶ ГРАТИ В МІСІЮ 2
+          </button>
+        </div>
+
+        <!-- Місія 3 -->
+        <div class="rounded-2xl bg-nureCard border border-nureYellow/30 hover:border-nureYellow p-6 flex flex-col justify-between transition duration-200 hover:-translate-y-1 shadow-xl">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-lg bg-nureYellow/20 text-nureYellow font-mono text-xs font-bold">МІСІЯ 03 • 10 ЕТАПІВ</span>
+              <span id="badge-m3" class="text-xs font-mono text-slate-400">Рекорд: 0</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-white">«Медіапрорив: Крос-медіа та AR»</h2>
+            <p class="text-sm text-slate-300">
+              Цифрові медіа майбутнього: досліджуй медіа-хаб ХНУРЕ, оживи книгу через AR, злови фейки та дипфейки, адаптуй контент під TikTok і запусти екосистему G20!
+            </p>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🕹️ 2D-Студія x2</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">📱 AR-Книга</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-300">🕵️ Фактчекінг</span>
+            </div>
+          </div>
+          <button onclick="startMission(3)" class="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-nureYellow to-amber-500 text-nureDark font-extrabold text-sm hover:brightness-110 transition shadow-lg shadow-nureYellow/20">
+            ▶ ГРАТИ В МІСІЮ 3
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ЕКРАН 1: АКТИВНА МІСІЯ (НАСТАВНИК МАКС-ПІКСЕЛЬ + РОБОЧА СЦЕНА ЕТАПУ)
+         ==================================================================== -->
+    <section id="screen-stage" class="hidden space-y-5">
+      <!-- Плашка наставника зі шкільним гумором -->
+      <div class="rounded-2xl bg-gradient-to-r from-nureCard to-[#19233C] border border-white/15 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-nureCyan to-nureMagenta flex items-center justify-center text-2xl shrink-0 shadow-lg">
+            🤖
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-xs font-mono font-bold text-nureCyan uppercase">Макс-Піксель • Старшокурсник кафедри МСТ</span>
+              <span id="stage-type-badge" class="px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono text-nureYellow">ІНТЕРАКТИВ</span>
+            </div>
+            <h2 id="stage-title" class="text-lg sm:text-xl font-extrabold text-white">Заголовок етапу</h2>
+            <p id="stage-mentor-msg" class="text-sm text-slate-300 mt-1">Коментар наставника...</p>
+          </div>
+        </div>
+
+        <button onclick="showStageHint()" class="px-3.5 py-2 rounded-xl bg-nureYellow/15 hover:bg-nureYellow/25 border border-nureYellow/50 text-nureYellow text-xs font-mono font-bold shrink-0 transition">
+          💡 Шпаргалка (-15 балів)
+        </button>
+      </div>
+
+      <!-- Динамічне полотно поточного етапу -->
+      <div id="stage-workspace" class="rounded-3xl bg-nureCard border border-white/10 p-5 sm:p-7 shadow-2xl">
+        <!-- Контент етапу рендериться сюди -->
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ЕКРАН 2: ФІНАЛ МІСІЇ (ТРІУМФ + ДИПЛОМ АБІТУРІЄНТА G20 ХНУРЕ)
+         ==================================================================== -->
+    <section id="screen-victory" class="hidden space-y-6">
+      <div class="rounded-3xl bg-gradient-to-br from-nureCard via-[#101A30] to-[#1D122E] border-2 border-nureCyan p-6 sm:p-10 shadow-2xl text-center space-y-6">
+        <div class="inline-block px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-mono text-xs font-bold">
+          ✅ МІСІЮ УСПІШНО ЗАВЕРШЕНО!
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs sm:text-sm font-mono text-nureCyan uppercase tracking-widest">
+            ХНУРЕ • Кафедра медіасистем та технологій • Спеціальність G20 «Видавництво та поліграфія»
+          </div>
+          <h2 id="vic-mission-name" class="text-2xl sm:text-4xl font-black text-white">Назва місії</h2>
+          <p class="text-nureYellow font-bold text-base sm:text-lg">«Масштабуємо справжні таланти»</p>
+        </div>
+
+        <!-- Картка диплома -->
+        <div class="max-w-2xl mx-auto rounded-2xl bg-nureDark/90 border border-white/15 p-6 space-y-4">
+          <div class="text-xs font-mono text-slate-400">ДИПЛОМ МАЙБУТНЬОГО СТУДЕНТА ВИДАЄТЬСЯ:</div>
+          <div id="vic-player-name" class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-nureCyan to-nureYellow">
+            Абітурієнт ХНУРЕ
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-2">
+            <div class="p-3 rounded-xl bg-white/5">
+              <div class="text-[11px] font-mono text-slate-400">НАБРАНІ БАЛИ</div>
+              <div id="vic-score" class="text-lg sm:text-2xl font-mono font-black text-nureYellow">1200</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white/5">
+              <div class="text-[11px] font-mono text-slate-400">ЧАС МІСІЇ</div>
+              <div id="vic-time" class="text-lg sm:text-2xl font-mono font-black text-nureCyan">03:42</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white/5">
+              <div class="text-[11px] font-mono text-slate-400">РАНГ G20</div>
+              <div id="vic-rank" class="text-sm sm:text-base font-extrabold text-nureMagenta pt-1">Кібер-Друкар</div>
+            </div>
+          </div>
+
+          <div id="vic-joke" class="p-3.5 rounded-xl bg-nureCyan/10 border border-nureCyan/30 text-sm text-slate-200 italic">
+            «З таким скілом ти складеш НМТ із закритими очима, а першу курсову зверстаєш за 15 хвилин до пари!»
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-4 pt-2">
+          <button onclick="copyDiplomaText()" class="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm transition">
+            📋 Скопіювати диплом для соцмереж / викладача
+          </button>
+          <button id="vic-next-mission-btn" onclick="startNextMission()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-nureMagenta to-nureCyan text-nureDark font-black text-sm hover:brightness-110 transition">
+            🚀 НАСТУПНА МІСІЯ →
+          </button>
+          <button onclick="returnToMenu()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">
+            🏠 В головне меню
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================
+       МОДАЛЬНЕ ВІКНО ПЕРЕМОГИ НА ЕТАПІ / ШПАРГАЛКИ (БЕЗ ALERT/CONFIRM)
+       ====================================================================== -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-lg w-full rounded-3xl bg-nureCard border border-white/20 p-6 sm:p-7 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="modal-badge" class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold">
+          БЕЙДЖ ОТРИМАНО
+        </span>
+        <span id="modal-points" class="font-mono font-black text-nureYellow text-lg">+150 балів</span>
+      </div>
+
+      <h3 id="modal-title" class="text-xl font-black text-white">Чудова робота!</h3>
+      <p id="modal-text" class="text-sm text-slate-300 leading-relaxed"></p>
+
+      <div id="modal-fun-fact" class="p-3.5 rounded-xl bg-nureDark border border-white/10 text-xs text-nureCyan"></div>
+
+      <button id="modal-btn" onclick="handleModalConfirm()" class="w-full py-3 rounded-xl bg-gradient-to-r from-nureCyan to-emerald-400 text-nureDark font-black text-sm hover:brightness-110 transition">
+        ДАЛІ →
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       ІГРОВИЙ РУШІЙ: ЗВУК, 2D-СВІТ ТА ВСІ 30 ЕТАПІВ (3 МІСІЇ × 10 ЕТАПІВ)
+       ====================================================================== -->
+  <script>
+    // ------------------------------------------------------------------------
+    // 1. ГЛОБАЛЬНИЙ СТАН ГРИ ТА ЗБЕРЕЖЕННЯ ПРОГРЕСУ
+    // ------------------------------------------------------------------------
+    const state = {
+      playerName: '',
+      soundOn: true,
+      currentMission: 1,
+      currentStageIndex: 0, // 0..9
+      missionScore: 0,
+      missionSeconds: 0,
+      stageStartSeconds: 0,
+      timerInterval: null,
+      worldLoopId: null,
+      modalCallback: null,
+      bestScores: { 1: 0, 2: 0, 3: 0 },
+      completedMissions: { 1: false, 2: false, 3: false }
+    };
+
+    // Завантаження збереженого прогресу з localStorage
+    try {
+      const saved = JSON.parse(localStorage.getItem('nure_g20_quest_save') || 'null');
+      if (saved) {
+        state.bestScores = saved.bestScores || { 1: 0, 2: 0, 3: 0 };
+        state.completedMissions = saved.completedMissions || { 1: false, 2: false, 3: false };
+        if (saved.playerName) {
+          state.playerName = saved.playerName;
+          document.getElementById('player-name-input').value = saved.playerName;
+        }
+      }
+    } catch (e) {}
+
+    function saveProgress() {
+      try {
+        localStorage.setItem('nure_g20_quest_save', JSON.stringify({
+          playerName: state.playerName,
+          bestScores: state.bestScores,
+          completedMissions: state.completedMissions
+        }));
+      } catch (e) {}
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. СИНТЕЗАТОР ЗВУКОВИХ ЕФЕКТІВ (WEB AUDIO API)
+    // ------------------------------------------------------------------------
+    let audioCtx = null;
+    function sfx(type) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'step') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(160, now);
+          gain.gain.setValueAtTime(0.025, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start(now); osc.stop(now + 0.05);
+        } else if (type === 'pickup') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.setValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now); osc.stop(now + 0.22);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(90, now + 0.25);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now); osc.stop(now + 0.25);
+        } else if (type === 'win') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554, now + 0.1);
+          osc.frequency.setValueAtTime(659, now + 0.2);
+          osc.frequency.setValueAtTime(880, now + 0.3);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.start(now); osc.stop(now + 0.5);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now); osc.stop(now + 0.08);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      document.getElementById('btn-sound').textContent = state.soundOn ? '🔊' : '🔇';
+      if (state.soundOn) sfx('click');
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. ДОПОМІЖНІ ФУНКЦІЇ UI, БАЛІВ ТА МОТИВАТОРІВ
+    // ------------------------------------------------------------------------
+    function spawnScorePopup(points) {
+      const el = document.createElement('div');
+      el.className = 'score-popup';
+      el.textContent = `+${points} БАЛІВ!`;
+      el.style.left = `${45 + (Math.random() * 14 - 7)}%`;
+      el.style.top = '42%';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1350);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function stopWorldLoop() {
+      if (state.worldLoopId) {
+        cancelAnimationFrame(state.worldLoopId);
+        state.worldLoopId = null;
+      }
+    }
+
+    function updateHomeStats() {
+      const doneCount = Object.values(state.completedMissions).filter(Boolean).length;
+      const totalPts = state.bestScores[1] + state.bestScores[2] + state.bestScores[3];
+      document.getElementById('home-missions-done').textContent = `${doneCount} / 3`;
+      document.getElementById('home-total-score').textContent = `${totalPts} балів`;
+      document.getElementById('badge-m1').textContent = state.completedMissions[1] ? `✅ ${state.bestScores[1]} б.` : `Рекорд: ${state.bestScores[1]}`;
+      document.getElementById('badge-m2').textContent = state.completedMissions[2] ? `✅ ${state.bestScores[2]} б.` : `Рекорд: ${state.bestScores[2]}`;
+      document.getElementById('badge-m3').textContent = state.completedMissions[3] ? `✅ ${state.bestScores[3]} б.` : `Рекорд: ${state.bestScores[3]}`;
+    }
+
+    function returnToMenu() {
+      stopWorldLoop();
+      clearInterval(state.timerInterval);
+      document.getElementById('game-hud').classList.add('hidden');
+      document.getElementById('screen-stage').classList.add('hidden');
+      document.getElementById('screen-victory').classList.add('hidden');
+      document.getElementById('screen-home').classList.remove('hidden');
+      updateHomeStats();
+    }
+
+    function startMission(missionNum) {
+      const inputName = document.getElementById('player-name-input').value.trim();
+      state.playerName = inputName || 'Абітурієнт_G20';
+      saveProgress();
+
+      state.currentMission = missionNum;
+      state.currentStageIndex = 0;
+      state.missionScore = 0;
+      state.missionSeconds = 0;
+
+      document.getElementById('screen-home').classList.add('hidden');
+      document.getElementById('screen-victory').classList.add('hidden');
+      document.getElementById('screen-stage').classList.remove('hidden');
+      document.getElementById('game-hud').classList.remove('hidden');
+
+      const missionNames = {
+        1: 'Місія 1: Колір, ШІ та Візуальний Хаос',
+        2: 'Місія 2: Поліграфічний Детектив',
+        3: 'Місія 3: Медіапрорив: Крос-медіа та AR'
+      };
+      document.getElementById('hud-mission-title').textContent = missionNames[missionNum];
+      document.getElementById('hud-score').textContent = '0';
+      document.getElementById('hud-timer').textContent = '00:00';
+
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        state.missionSeconds++;
+        document.getElementById('hud-timer').textContent = formatTime(state.missionSeconds);
+      }, 1000);
+
+      sfx('pickup');
+      loadStage(0);
+    }
+
+    function startNextMission() {
+      const next = state.currentMission < 3 ? state.currentMission + 1 : 1;
+      startMission(next);
+    }
+
+    function renderHudDots() {
+      const container = document.getElementById('hud-dots');
+      container.innerHTML = '';
+      for (let i = 0; i < 10; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'w-6 h-2 rounded-full transition-all ' + (
+          i < state.currentStageIndex ? 'bg-emerald-400' :
+          i === state.currentStageIndex ? 'bg-nureCyan w-8 shadow-[0_0_8px_#00D2FF]' :
+          'bg-white/15'
+        );
+        container.appendChild(dot);
+      }
+      document.getElementById('hud-stage-indicator').textContent = `Етап ${state.currentStageIndex + 1} / 10`;
+    }
+
+    function completeStage(basePoints, badgeName, praiseText, factText) {
+      stopWorldLoop();
+      const elapsed = state.missionSeconds - state.stageStartSeconds;
+      const speedBonus = Math.max(10, Math.min(60, 70 - elapsed));
+      const totalEarned = basePoints + speedBonus;
+
+      state.missionScore += totalEarned;
+      document.getElementById('hud-score').textContent = state.missionScore;
+      spawnScorePopup(totalEarned);
+      sfx('win');
+
+      openModal({
+        badge: `🏅 ${badgeName}`,
+        points: `+${totalEarned} б. (вкл. +${speedBonus} за швидкість)`,
+        title: `Етап ${state.currentStageIndex + 1} пройдено!`,
+        text: praiseText,
+        fact: `🎓 Фішка G20 ХНУРЕ: ${factText}`,
+        btnText: state.currentStageIndex < 9 ? 'НАСТУПНИЙ ЕТАП →' : '🏆 ЗАВЕРШИТИ МІСІЮ!',
+        onConfirm: () => {
+          if (state.currentStageIndex < 9) {
+            loadStage(state.currentStageIndex + 1);
+          } else {
+            finishMission();
+          }
+        }
+      });
+    }
+
+    function showStageHint() {
+      const stage = MISSIONS_DATA[state.currentMission][state.currentStageIndex];
+      state.missionScore = Math.max(0, state.missionScore - 15);
+      document.getElementById('hud-score').textContent = state.missionScore;
+      sfx('click');
+
+      openModal({
+        badge: '💡 ШПАРГАЛКА СТАРШОКУРСНИКА',
+        points: '-15 балів',
+        title: 'Підказка від Макса-Пікселя',
+        text: stage.hint,
+        fact: 'Не хвилюйся, навіть на захисті диплома в ХНУРЕ рятує кмітливість (і павербанк на 20 000 мАг)!',
+        btnText: 'ЗРОЗУМІЛО, ПОВЕРНУТИСЬ У БІЙ',
+        onConfirm: null
+      });
+    }
+
+    function openModal({ badge, points, title, text, fact, btnText, onConfirm }) {
+      document.getElementById('modal-badge').textContent = badge;
+      document.getElementById('modal-points').textContent = points;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-text').innerHTML = text;
+      document.getElementById('modal-fun-fact').innerHTML = fact;
+      document.getElementById('modal-btn').textContent = btnText;
+      state.modalCallback = onConfirm;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    function handleModalConfirm() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      if (typeof state.modalCallback === 'function') {
+        const cb = state.modalCallback;
+        state.modalCallback = null;
+        cb();
+      }
+    }
+
+    function finishMission() {
+      stopWorldLoop();
+      clearInterval(state.timerInterval);
+      document.getElementById('game-hud').classList.add('hidden');
+      document.getElementById('screen-stage').classList.add('hidden');
+      document.getElementById('screen-victory').classList.remove('hidden');
+
+      const m = state.currentMission;
+      state.completedMissions[m] = true;
+      if (state.missionScore > state.bestScores[m]) {
+        state.bestScores[m] = state.missionScore;
+      }
+      saveProgress();
+
+      const titles = {
+        1: 'Місія 1: «Колір, ШІ та Візуальний Хаос»',
+        2: 'Місія 2: «Поліграфічний Детектив: Від пікселя до книги»',
+        3: 'Місія 3: «Медіапрорив: Крос-медіа, UX та AR-видання»'
+      };
+      const jokes = {
+        1: '«Ти приборкав навіть 6-палих мутантів нейромережі й не зберіг файл як Фінал_фінал_точно_останній.psd! Приймальна комісія ХНУРЕ вже аплодує стоячи!»',
+        2: '«З такою інтуїцією гільйотина в друкарні тебе поважає, а муар розбігається ще до ввімкнення офсетної машини! Ласкаво просимо на G20!»',
+        3: '«Твій крос-медійний контент залетів у рекомендації швидше, ніж дзвінок на велику перерву! Кафедра МСТ чекає саме на таких талантів!»'
+      };
+
+      let rank = 'Повелитель Пікселів';
+      if (state.missionScore >= 1450) rank = 'Гранд-Майстер G20';
+      else if (state.missionScore >= 1200) rank = 'Кібер-Технолог ХНУРЕ';
+
+      document.getElementById('vic-mission-name').textContent = titles[m];
+      document.getElementById('vic-player-name').textContent = state.playerName;
+      document.getElementById('vic-score').textContent = state.missionScore;
+      document.getElementById('vic-time').textContent = formatTime(state.missionSeconds);
+      document.getElementById('vic-rank').textContent = rank;
+      document.getElementById('vic-joke').textContent = jokes[m];
+      document.getElementById('vic-next-mission-btn').textContent = m < 3 ? `🚀 ПЕРЕЙТИ ДО МІСІЇ ${m + 1} →` : '🔄 ПОВТОРИТИ З МІСІЇ 1 →';
+    }
+
+    function copyDiplomaText() {
+      const txt = [
+        `🎓 ДИПЛОМ АБІТУРІЄНТА ХНУРЕ`,
+        `Спеціальність G20 «Видавництво та поліграфія» • Кафедра медіасистем та технологій`,
+        `«Масштабуємо справжні таланти»`,
+        `Гравець: ${state.playerName}`,
+        `Пройдено: ${document.getElementById('vic-mission-name').textContent}`,
+        `Результат: ${state.missionScore} балів за ${formatTime(state.missionSeconds)}!`
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      sfx('pickup');
+      spawnScorePopup(0);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. УНІВЕРСАЛЬНИЙ 2D-ІГРОВИЙ СВІТ (ПЕРЕСУВАННЯ WASD / СТРІЛКИ / ТАП / D-PAD)
+    // ------------------------------------------------------------------------
+    function mount2DWorld(container, config) {
+      stopWorldLoop();
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-nureDark/80 p-3.5 rounded-2xl border border-white/10">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-mono">
+              <span class="text-nureCyan font-bold">ЗІБРАНО:</span>
+              <span id="w2d-counter" class="px-2.5 py-0.5 rounded bg-nureCyan/20 text-nureCyan font-black">0 / ${config.items.length}</span>
+            </div>
+            <div id="w2d-status" class="text-xs sm:text-sm font-semibold text-nureYellow">
+              ${config.objectiveText}
+            </div>
+            <div class="text-[11px] font-mono text-slate-400">
+              Керування: WASD / Стрілки або клік по карті
+            </div>
+          </div>
+
+          <div class="relative rounded-2xl overflow-hidden border-2 border-white/15 bg-[#090F1D] shadow-inner">
+            <canvas id="world-canvas" width="820" height="420" class="w-full h-auto block cursor-pointer"></canvas>
+          </div>
+
+          <!-- Мобільний / екранний D-Pad для зручності на будь-якому пристрої -->
+          <div class="flex items-center justify-between gap-4 pt-1">
+            <div class="text-xs text-slate-400 max-w-md">
+              ${config.legendText}
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 w-36 shrink-0 select-none">
+              <div></div>
+              <button id="dpad-up" class="h-10 rounded-lg bg-slate-800 active:bg-nureCyan active:text-nureDark font-bold border border-white/15">▲</button>
+              <div></div>
+              <button id="dpad-left" class="h-10 rounded-lg bg-slate-800 active:bg-nureCyan active:text-nureDark font-bold border border-white/15">◀</button>
+              <button id="dpad-down" class="h-10 rounded-lg bg-slate-800 active:bg-nureCyan active:text-nureDark font-bold border border-white/15">▼</button>
+              <button id="dpad-right" class="h-10 rounded-lg bg-slate-800 active:bg-nureCyan active:text-nureDark font-bold border border-white/15">▶</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const canvas = document.getElementById('world-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const player = { x: config.start.x, y: config.start.y, r: 16, speed: 3.4, targetX: null, targetY: null };
+      const items = config.items.map(it => ({ ...it, collected: false }));
+      const obstacles = config.obstacles || [];
+      const hazards = (config.hazards || []).map(h => ({ ...h }));
+      const dropZone = config.dropZone || null;
+
+      const keys = {};
+      let stepTick = 0;
+      let hitCooldown = 0;
+
+      const onKeyDown = e => {
+        keys[e.key.toLowerCase()] = true;
+        if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+        }
+        player.targetX = null;
+      };
+      const onKeyUp = e => { keys[e.key.toLowerCase()] = false; };
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+
+      // Клік або тап по карті — автопілот персонажа в точку кліку
+      canvas.addEventListener('pointerdown', e => {
+        const rect = canvas.getBoundingClientRect();
+        player.targetX = (e.clientX - rect.left) * (canvas.width / rect.width);
+        player.targetY = (e.clientY - rect.top) * (canvas.height / rect.height);
+      });
+
+      // Кнопки D-Pad
+      const bindDpad = (id, keyName) => {
+        const btn = document.getElementById(id);
+        btn.addEventListener('pointerdown', e => { e.preventDefault(); keys[keyName] = true; player.targetX = null; });
+        btn.addEventListener('pointerup', () => { keys[keyName] = false; });
+        btn.addEventListener('pointerleave', () => { keys[keyName] = false; });
+      };
+      bindDpad('dpad-up', 'arrowup');
+      bindDpad('dpad-down', 'arrowdown');
+      bindDpad('dpad-left', 'arrowleft');
+      bindDpad('dpad-right', 'arrowright');
+
+      function collidesWithObstacle(nx, ny) {
+        for (const ob of obstacles) {
+          if (nx + player.r > ob.x && nx - player.r < ob.x + ob.w &&
+              ny + player.r > ob.y && ny - player.r < ob.y + ob.h) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function loop() {
+        let dx = 0, dy = 0;
+        if (keys['w'] || keys['arrowup'] || keys['ц']) dy -= 1;
+        if (keys['s'] || keys['arrowdown'] || keys['і'] || keys['ы']) dy += 1;
+        if (keys['a'] || keys['arrowleft'] || keys['ф']) dx -= 1;
+        if (keys['d'] || keys['arrowright'] || keys['в']) dx += 1;
+
+        if (dx === 0 && dy === 0 && player.targetX !== null) {
+          const dist = Math.hypot(player.targetX - player.x, player.targetY - player.y);
+          if (dist > 6) {
+            dx = (player.targetX - player.x) / dist;
+            dy = (player.targetY - player.y) / dist;
+          } else {
+            player.targetX = null;
+          }
+        } else if (dx !== 0 && dy !== 0) {
+          const len = Math.hypot(dx, dy);
+          dx /= len; dy /= len;
+        }
+
+        if (dx !== 0 || dy !== 0) {
+          const nextX = Math.max(22, Math.min(canvas.width - 22, player.x + dx * player.speed));
+          const nextY = Math.max(22, Math.min(canvas.height - 22, player.y + dy * player.speed));
+          if (!collidesWithObstacle(nextX, player.y)) player.x = nextX;
+          if (!collidesWithObstacle(player.x, nextY)) player.y = nextY;
+
+          stepTick++;
+          if (stepTick % 16 === 0) sfx('step');
+        }
+
+        // Рух ворогів/пасток
+        if (hitCooldown > 0) hitCooldown--;
+        for (const hz of hazards) {
+          if (hz.vx) {
+            hz.x += hz.vx;
+            if (hz.x < hz.minX || hz.x > hz.maxX) hz.vx *= -1;
+          }
+          if (hz.vy) {
+            hz.y += hz.vy;
+            if (hz.y < hz.minY || hz.y > hz.maxY) hz.vy *= -1;
+          }
+          if (hitCooldown === 0 && Math.hypot(player.x - hz.x, player.y - hz.y) < player.r + hz.r) {
+            hitCooldown = 50;
+            sfx('hit');
+            player.x = config.start.x;
+            player.y = config.start.y;
+            player.targetX = null;
+            document.getElementById('w2d-status').textContent = `💥 Ой! ${hz.hitMsg} Повертаємось на старт!`;
+          }
+        }
+
+        // Підбір предметів
+        let collectedCount = 0;
+        for (const it of items) {
+          if (!it.collected && Math.hypot(player.x - it.x, player.y - it.y) < player.r + 18) {
+            it.collected = true;
+            sfx('pickup');
+            document.getElementById('w2d-status').textContent = `✨ Підібрано: ${it.label}!`;
+          }
+          if (it.collected) collectedCount++;
+        }
+        document.getElementById('w2d-counter').textContent = `${collectedCount} / ${items.length}`;
+
+        // Перевірка завершення
+        if (collectedCount === items.length) {
+          if (!dropZone) {
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+            config.onWin();
+            return;
+          } else {
+            document.getElementById('w2d-status').textContent = `🎯 Усе зібрано! Біжи в зону: ${dropZone.label}!`;
+            if (Math.hypot(player.x - dropZone.x, player.y - dropZone.y) < player.r + dropZone.r) {
+              window.removeEventListener('keydown', onKeyDown);
+              window.removeEventListener('keyup', onKeyUp);
+              config.onWin();
+              return;
+            }
+          }
+        }
+
+        // Рендер 2D-кімнати
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Підлога лабораторії в клітинку
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < canvas.width; gx += 40) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+        }
+        for (let gy = 0; gy < canvas.height; gy += 40) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke();
+        }
+
+        // Фінішна зона (стіл калібрування / портал)
+        if (dropZone) {
+          const ready = collectedCount === items.length;
+          ctx.fillStyle = ready ? 'rgba(16, 185, 129, 0.25)' : 'rgba(148, 163, 184, 0.12)';
+          ctx.strokeStyle = ready ? '#10B981' : '#64748B';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(dropZone.x, dropZone.y, dropZone.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = 'bold 11px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(dropZone.label, dropZone.x, dropZone.y + 4);
+        }
+
+        // Перешкоди (столи, стелажі, верстати)
+        for (const ob of obstacles) {
+          ctx.fillStyle = ob.color || '#1E293B';
+          ctx.strokeStyle = 'rgba(0, 210, 255, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(ob.x, ob.y, ob.w, ob.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ob.label, ob.x + ob.w / 2, ob.y + ob.h / 2 + 4);
+        }
+
+        // Предмети для збору
+        for (const it of items) {
+          if (it.collected) continue;
+          ctx.fillStyle = it.color || '#FFD600';
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, 15, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(it.icon, it.x, it.y + 6);
+
+          ctx.fillStyle = '#E2E8F0';
+          ctx.font = 'bold 10px JetBrains Mono, monospace';
+          ctx.fillText(it.label, it.x, it.y - 20);
+        }
+
+        // Небезпеки (віруси Comic Sans / плями / піратські боти)
+        for (const hz of hazards) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+          ctx.strokeStyle = '#EF4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(hz.icon, hz.x, hz.y + 5);
+          ctx.fillStyle = '#FCA5A5';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(hz.label, hz.x, hz.y - hz.r - 5);
+        }
+
+        // Точка куди йде персонаж по кліку
+        if (player.targetX !== null) {
+          ctx.strokeStyle = '#00D2FF';
+          ctx.beginPath();
+          ctx.arc(player.targetX, player.targetY, 7, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Персонаж (студент-першокурсник ХНУРЕ)
+        ctx.fillStyle = '#00D2FF';
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.font = '17px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🧑‍🎓', player.x, player.y + 6);
+
+        state.worldLoopId = requestAnimationFrame(loop);
+      }
+
+      state.worldLoopId = requestAnimationFrame(loop);
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. БАЗА ДАНИХ ВСІХ 30 ЕТАПІВ (3 МІСІЇ ПО 10 ЕТАПІВ)
+    // ------------------------------------------------------------------------
+    const MISSIONS_DATA = {
+      // ======================================================================
+      // МІСІЯ 1: «КОЛІР, ШІ ТА ВІЗУАЛЬНИЙ ХАОС» (10 ЕТАПІВ)
+      // ======================================================================
+      1: [
+        // 1.1 [2D-СВІТ: Лабораторія Кольору ХНУРЕ]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '1. Лабораторія Кольору ХНУРЕ',
+          mentor: 'Аврал! Наш лабораторний робот розсипав 4 базові картриджі CMYK по всій кімнаті! Збери Cyan, Magenta, Yellow та Key (Чорний) і віднеси на Стіл калібрування.',
+          hint: 'Керуй персонажем клавішами WASD / стрілками або просто клікай мишкою по карті. Підбери всі 4 кружечки CMYK, а потім підійди до зеленого кола «СТІЛ КАЛІБРУВАННЯ».',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 80, y: 210 },
+              objectiveText: 'Збери 4 зразки CMYK і віднеси на Стіл калібрування!',
+              legendText: 'Підказка: C (Блакитний), M (Пурпуровий), Y (Жовтий), K (Чорний) — основа всього друку.',
+              obstacles: [
+                { x: 200, y: 60, w: 130, h: 70, label: '🖥️ iMac Pro' },
+                { x: 200, y: 280, w: 130, h: 70, label: '☕ Кавомашина' },
+                { x: 460, y: 150, w: 110, h: 120, label: '🖨️ Спектрометр' }
+              ],
+              items: [
+                { x: 130, y: 80, icon: '💧', label: 'Cyan (C)', color: '#00D2FF' },
+                { x: 380, y: 70, icon: '🌸', label: 'Magenta (M)', color: '#FF2E93' },
+                { x: 380, y: 350, icon: '⚡', label: 'Yellow (Y)', color: '#FFD600' },
+                { x: 640, y: 80, icon: '🖤', label: 'Key/Black (K)', color: '#64748B' }
+              ],
+              dropZone: { x: 710, y: 320, r: 42, label: 'КАЛІБРУВАННЯ' },
+              onWin: () => completeStage(120, 'Володар Тріади CMYK', 'Усі 4 зразки на базі! Тепер принтер не друкуватиме фіолетових котів замість сірих.', 'Буква K у CMYK означає Key (ключова друкарська форма чорного кольору), а не просто Black!')
+            });
+          }
+        },
+        // 1.2 [Інтерактивний змішувач RGB vs CMYK]
+        {
+          type: '🎨 КОЛОРИМЕТРІЯ',
+          title: '2. Змішувач світла RGB vs фарби CMYK',
+          mentor: 'ШІ переплутав монітор із папером! На екрані змішується СВІТЛО (RGB: Червоний + Зелений = Жовтий). Налаштуй канали RGB так, щоб отримати яскравий фірмовий ЖОВТИЙ (#FFFF00) для логотипа!',
+          hint: 'У моделі RGB жовтий колір утворюється при максимальному змішуванні Червоного (R = 255) та Зеленого (G = 255) при Синьому B = 0.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/10 space-y-3">
+                    <div>
+                      <div class="flex justify-between text-xs font-mono mb-1"><span class="text-rose-400">RED (Червоне світло)</span><span id="r-val">0</span></div>
+                      <input type="range" id="rgb-r" min="0" max="255" value="40" class="w-full accent-rose-500">
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-xs font-mono mb-1"><span class="text-emerald-400">GREEN (Зелене світло)</span><span id="g-val">0</span></div>
+                      <input type="range" id="rgb-g" min="0" max="255" value="40" class="w-full accent-emerald-500">
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-xs font-mono mb-1"><span class="text-sky-400">BLUE (Синє світло)</span><span id="b-val">200</span></div>
+                      <input type="range" id="rgb-b" min="0" max="255" value="200" class="w-full accent-sky-500">
+                    </div>
+                  </div>
+                  <button id="btn-check-rgb" class="w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ ПЕРЕВІРИТИ КОЛІР ЛОГОТИПА</button>
+                </div>
+
+                <div class="flex flex-col items-center justify-center p-6 rounded-2xl bg-nureDark border border-white/15 space-y-4">
+                  <div class="flex items-center gap-6">
+                    <div class="text-center">
+                      <div class="w-24 h-24 rounded-2xl border-2 border-white/20 shadow-lg" style="background:#FFD600"></div>
+                      <span class="text-xs font-mono text-slate-400 mt-1 block">Зразок (Жовтий)</span>
+                    </div>
+                    <div class="text-center">
+                      <div id="rgb-preview" class="w-24 h-24 rounded-2xl border-2 border-white shadow-lg transition-colors" style="background:rgb(40,40,200)"></div>
+                      <span class="text-xs font-mono text-nureCyan mt-1 block">Твій результат</span>
+                    </div>
+                  </div>
+                  <p id="rgb-feedback" class="text-xs text-slate-400 font-mono text-center">Змішай світлові промені так, щоб зник синій і засяяв жовтий!</p>
+                </div>
+              </div>
+            `;
+            const rIn = document.getElementById('rgb-r');
+            const gIn = document.getElementById('rgb-g');
+            const bIn = document.getElementById('rgb-b');
+            const update = () => {
+              document.getElementById('r-val').textContent = rIn.value;
+              document.getElementById('g-val').textContent = gIn.value;
+              document.getElementById('b-val').textContent = bIn.value;
+              document.getElementById('rgb-preview').style.background = `rgb(${rIn.value},${gIn.value},${bIn.value})`;
+            };
+            [rIn, gIn, bIn].forEach(el => el.addEventListener('input', update));
+            update();
+
+            document.getElementById('btn-check-rgb').onclick = () => {
+              const r = +rIn.value, g = +gIn.value, b = +bIn.value;
+              if (r >= 220 && g >= 200 && b <= 45) {
+                completeStage(100, 'Майстер Адитивного Світла', 'Точно в ціль! Червоний + Зелений промінь на екрані дають яскравий жовтий!', 'RGB — адитивна модель (додавання світла), а CMYK — субтрактивна (віднімання світла фарбою на папері).');
+              } else {
+                sfx('hit');
+                document.getElementById('rgb-feedback').textContent = '❌ Поки не схоже на жовтий! Підказка: викрути R і G на максимум, а B прибери в нуль.';
+                document.getElementById('rgb-feedback').className = 'text-xs text-rose-400 font-mono text-center';
+              }
+            };
+          }
+        },
+        // 1.3 [Детектор ШІ-артефактів]
+        {
+          type: '🕵️ AI-ДЕТЕКТОР',
+          title: '3. Викрий 4 ляпи нейромережі на постері',
+          mentor: 'Нейромережа згенерувала афішу Дня відкритих дверей ХНУРЕ, але заховала 4 класичні AI-галюцинації. Клікни по всіх 4 дефектах прямо на постері!',
+          hint: 'Шукай: 1) зайві пальці на руці студента; 2) друкарську помилку в слові «ХНУРРЕ»; 3) літаючу чашку без тіні; 4) розмиту «кашу» на фоні.',
+          render(box) {
+            const flaws = [
+              { id: 1, x: 26, y: 58, label: '🖐️ 6 пальців на руці!', found: false },
+              { id: 2, x: 52, y: 18, label: '🔤 Текст «ХНУРРЕ» замість ХНУРЕ', found: false },
+              { id: 3, x: 78, y: 66, label: '☕ Чашка левітує без тіні', found: false },
+              { id: 4, x: 18, y: 24, label: '🌫️ Мильний ШІ-артефакт фону', found: false }
+            ];
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="flex justify-between items-center text-xs font-mono">
+                  <span class="text-slate-300">Клікай по підозрілих зонах на постері:</span>
+                  <span id="flaw-count" class="px-3 py-1 rounded bg-nureMagenta/20 text-nureMagenta font-bold">Знайдено: 0 / 4</span>
+                </div>
+                <div id="ai-poster" class="relative w-full h-80 sm:h-96 rounded-2xl bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 border-2 border-white/15 overflow-hidden select-none">
+                  <!-- Схематичний постер з ляпами -->
+                  <div class="absolute top-5 left-1/2 -translate-x-1/2 px-5 py-2 rounded-xl bg-white/10 border border-white/20 font-black text-xl sm:text-2xl tracking-wider text-nureCyan">
+                    ВСТУПАЙ У ХНУРРЕ 2026!
+                  </div>
+                  <div class="absolute top-14 left-8 text-4xl opacity-40 blur-[2px]">🏛️🌀?</div>
+                  <div class="absolute bottom-10 left-1/4 -translate-x-1/2 text-center">
+                    <div class="text-6xl">🧑‍💻🖐️☝️</div>
+                    <div class="text-[11px] font-mono text-slate-400 mt-1">Студент (6 пальців)</div>
+                  </div>
+                  <div class="absolute bottom-12 right-1/5 text-center">
+                    <div class="text-5xl">☕✨</div>
+                    <div class="text-[11px] font-mono text-slate-400 mt-1">Кава у повітрі</div>
+                  </div>
+                  <div id="flaw-markers"></div>
+                </div>
+              </div>
+            `;
+            const markersBox = document.getElementById('flaw-markers');
+            flaws.forEach(f => {
+              const btn = document.createElement('button');
+              btn.style.left = f.x + '%';
+              btn.style.top = f.y + '%';
+              btn.className = 'absolute -translate-x-1/2 -translate-y-1/2 w-16 h-16 rounded-full bg-white/5 hover:bg-nureYellow/20 border border-dashed border-white/25 transition flex items-center justify-center text-xs';
+              btn.title = 'Перевірити зону';
+              btn.onclick = () => {
+                if (f.found) return;
+                f.found = true;
+                sfx('pickup');
+                btn.className = 'absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1 rounded-xl bg-emerald-500 text-nureDark font-extrabold text-xs shadow-lg';
+                btn.textContent = f.label;
+                const count = flaws.filter(x => x.found).length;
+                document.getElementById('flaw-count').textContent = `Знайдено: ${count} / 4`;
+                if (count === 4) {
+                  setTimeout(() => completeStage(110, 'Мисливець на AI-Баги', 'Орлиний зір! Жоден шестипалий персонаж не пройде у фінальний макет!', 'Нейромережі часто плутають дрібну анатомію та кириличний текст — дизайнер завжди робить ретуш вручну.'), 400);
+                }
+              };
+              markersBox.appendChild(btn);
+            });
+          }
+        },
+        // 1.4 [Психологія кольору та контраст]
+        {
+          type: '👁️ UX ТА КОНТРАСТ',
+          title: '4. Врятуй очі читачів від «кислотного маркера»',
+          mentor: 'Хтось поставив яскраво-жовтий текст на салатовий фон — читати неможливо, наче дивишся на зварювання! Обери палітру з високим контрастом WCAG для медіа-плакату.',
+          hint: 'Найкраща читабельність досягається при поєднанні дуже темного фону (наприклад, глибокого синього) та світлого/білого тексту.',
+          render(box) {
+            const options = [
+              { id: 'bad1', bg: '#A3E635', fg: '#FEF08A', name: 'Салатовий + Лимонний', ratio: '1.3 : 1 (Біль для очей)', ok: false },
+              { id: 'bad2', bg: '#EC4899', fg: '#EF4444', name: 'Рожевий + Червоний', ratio: '1.6 : 1 (Зливається)', ok: false },
+              { id: 'good', bg: '#0F172A', fg: '#F8FAFC', name: 'Глибокий графіт + Білий сніг', ratio: '15.4 : 1 (Ідеальний WCAG AAA)', ok: true },
+              { id: 'bad3', bg: '#94A3B8', fg: '#CBD5E1', name: 'Сірий на сірому', ratio: '1.8 : 1 (Туман)', ok: false }
+            ];
+            box.innerHTML = `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${options.map(o => `
+                  <button onclick="selectContrast('${o.id}')" class="p-5 rounded-2xl border-2 border-white/15 hover:border-nureCyan text-left transition space-y-2" style="background:${o.bg}; color:${o.fg}">
+                    <div class="font-black text-lg">ДЕНЬ МЕДІА У ХНУРЕ</div>
+                    <div class="text-xs font-semibold opacity-90">Спеціальність G20 «Видавництво та поліграфія»</div>
+                    <div class="pt-2 text-[11px] font-mono inline-block px-2 py-0.5 rounded bg-black/40 text-white">${o.name} • ${o.ratio}</div>
+                  </button>
+                `).join('')}
+              </div>
+              <p id="contrast-msg" class="text-xs font-mono text-slate-400 mt-4 text-center">Натисни на картку, яку найлегше прочитати без напруження очей.</p>
+            `;
+            window.selectContrast = id => {
+              const picked = options.find(x => x.id === id);
+              if (picked.ok) {
+                completeStage(100, 'Експерт Контрасту WCAG', 'Очі читачів дякують тобі! Контраст 15.4:1 робить текст миттєво читабельним навіть на сонці.', 'За стандартом доступності WCAG 2.1 мінімальний контраст звичайного тексту має бути не менше 4.5:1.');
+              } else {
+                sfx('hit');
+                document.getElementById('contrast-msg').textContent = `❌ Ой, очі сльозяться! (${picked.ratio}). Обери варіант із максимальним контрастом!`;
+                document.getElementById('contrast-msg').className = 'text-xs font-mono text-rose-400 mt-4 text-center';
+              }
+            };
+          }
+        },
+        // 1.5 [Промпт-інженер для дизайнера]
+        {
+          type: '🧠 ПРОМПТ-ІНЖИНІРИНГ',
+          title: '5. Збери ідеальний промпт для обкладинки',
+          mentor: 'Щоб нейромережа видала стильну обкладинку журналу, а не «мило з водяними знаками», обери 3 правильні теги-модифікатори у конструктор запиту!',
+          hint: 'Обирай професійні теги: «Editorial magazine cover», «Minimalist Swiss grid», «High detail 8k». Уникай «blurry» та «watermark».',
+          render(box) {
+            const tags = [
+              { text: 'Editorial magazine cover', good: true },
+              { text: 'Blurry low quality', good: false },
+              { text: 'Minimalist Swiss grid', good: true },
+              { text: 'Stock watermark text', good: false },
+              { text: 'Cyberpunk CMYK lighting', good: true },
+              { text: 'Comic Sans clipart', good: false }
+            ];
+            const selected = new Set();
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="p-4 rounded-xl bg-nureDark border border-nureCyan/40 font-mono text-xs sm:text-sm text-nureCyan">
+                  /imagine prompt: <span id="prompt-line" class="text-white">[обери 3 професійні теги нижче...]</span>
+                </div>
+                <div id="prompt-tags" class="flex flex-wrap gap-2.5"></div>
+                <button id="btn-gen-prompt" class="px-6 py-3 rounded-xl bg-nureMagenta text-white font-extrabold text-sm">✨ ЗГЕНЕРУВАТИ ОБКЛАДИНКУ</button>
+                <p id="prompt-err" class="text-xs font-mono text-rose-400"></p>
+              </div>
+            `;
+            const tagsBox = document.getElementById('prompt-tags');
+            tags.forEach((t, idx) => {
+              const btn = document.createElement('button');
+              btn.className = 'px-3.5 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs font-mono hover:border-nureCyan transition';
+              btn.textContent = `+ ${t.text}`;
+              btn.onclick = () => {
+                sfx('click');
+                if (selected.has(idx)) {
+                  selected.delete(idx);
+                  btn.classList.remove('bg-nureCyan', 'text-nureDark', 'font-bold');
+                } else if (selected.size < 3) {
+                  selected.add(idx);
+                  btn.classList.add('bg-nureCyan', 'text-nureDark', 'font-bold');
+                }
+                const arr = [...selected].map(i => tags[i].text);
+                document.getElementById('prompt-line').textContent = arr.length ? arr.join(', ') : '[обери 3 професійні теги нижче...]';
+              };
+              tagsBox.appendChild(btn);
+            });
+            document.getElementById('btn-gen-prompt').onclick = () => {
+              const picked = [...selected].map(i => tags[i]);
+              if (picked.length === 3 && picked.every(x => x.good)) {
+                completeStage(105, 'Майстер ШІ-Промптів', 'Генерація пройшла бездоганно! Обкладинка виглядає як випуск топового європейського журналу.', 'Структурований промпт складається з об’єкта, стилю верстки, освітлення та технічних параметрів.');
+              } else {
+                sfx('hit');
+                document.getElementById('prompt-err').textContent = '❌ Потрібно обрати рівно 3 професійні теги без «мильних» та сміттєвих слів!';
+              }
+            };
+          }
+        },
+        // 1.6 [2D-ІГРОВИЙ СВІТ: Архіви Шрифтів]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '6. Архіви Шрифтів: Втеча від вірусу Comic Sans',
+          mentor: 'У цифровому архіві кафедри зірвалися з ланцюга віруси кривого Comic Sans! Збери 3 флешки з ліцензійними шрифтами (Sans-serif, Serif, Display) і не торкайся червоних вірусів!',
+          hint: 'Обходь рухомі червоні віруси Comic Sans! Збери 3 золоті флешки у різних кутках архіву.',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 60, y: 210 },
+              objectiveText: 'Збери 3 шрифтові флешки та уникай вірусів Comic Sans!',
+              legendText: 'Sans-serif (гротеск без засічок), Serif (антиква із засічками), Display (акцидентний для заголовків).',
+              obstacles: [
+                { x: 220, y: 90, w: 40, h: 240, label: 'Стелаж' },
+                { x: 520, y: 90, w: 40, h: 240, label: 'Архів' }
+              ],
+              hazards: [
+                { x: 370, y: 80, r: 22, vy: 2.6, minY: 50, maxY: 370, icon: '🤡', label: 'Comic Sans', hitMsg: 'Вірус Comic Sans заразив твій макет!' },
+                { x: 660, y: 340, r: 22, vy: -2.4, minY: 50, maxY: 370, icon: '👾', label: 'Papyrus', hitMsg: 'Дикий шрифт Papyrus підкрався ззаду!' }
+              ],
+              items: [
+                { x: 140, y: 70, icon: '💾', label: 'Sans-serif', color: '#00D2FF' },
+                { x: 370, y: 210, icon: '💾', label: 'Serif (Антиква)', color: '#FFD600' },
+                { x: 740, y: 70, icon: '💾', label: 'Display', color: '#FF2E93' }
+              ],
+              onWin: () => completeStage(130, 'Хранитель Типографіки', 'Ти врятував ліцензійні гарнітури і не піддався чарам Comic Sans!', 'Шрифти без засічок (Sans-serif) ідеальні для екранів, а із засічками (Serif) — для довгих книжкових текстів.')
+            });
+          }
+        },
+        // 1.7 [Типографіка без болю]
+        {
+          type: '✒️ ТИПОГРАФІКА',
+          title: '7. Наведи лад у «вінегреті» зі шрифтів',
+          mentor: 'У шкільній стінгазеті використали 4 різні шрифти, зліпили рядки докупи і вирівняли все по центру. Налаштуй макет: 1 єдина гарнітура, вирівнювання вліво та повітряний інтерліньяж!',
+          hint: 'Обери шрифт «Inter (Сучасний гротеск)», вирівнювання «По лівому краю» та збільш міжрядковий інтервал (інтерліньяж) до 1.5.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">1. Гарнітура шрифту:</label>
+                    <select id="typo-font" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="chaos">Хаос із 4 шрифтів (Cursive + Monospace)</option>
+                      <option value="inter">Inter (Єдина сучасна гарнітура)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">2. Вирівнювання абзацу:</label>
+                    <select id="typo-align" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="center">По центру («ялинкою» — важко читати)</option>
+                      <option value="left">По лівому краю (рівний лівий флаг)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">3. Інтерліньяж (відстань між рядками): <span id="typo-lh-val" class="text-nureCyan">1.0</span></label>
+                    <input type="range" id="typo-lh" min="1.0" max="1.7" step="0.1" value="1.0" class="w-full accent-nureCyan">
+                  </div>
+                  <button id="btn-typo-ok" class="w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ ЗАТВЕРДИТИ ВЕРСТКУ</button>
+                </div>
+
+                <div id="typo-card" class="p-6 rounded-2xl bg-white text-slate-900 shadow-xl space-y-2" style="font-family: cursive; text-align: center; line-height: 1.0;">
+                  <div class="text-xs font-bold uppercase tracking-wider text-pink-600">Медіа-журнал ХНУРЕ</div>
+                  <h4 class="text-xl font-black">Як не змусити читача страждати</h4>
+                  <p class="text-sm text-slate-700">
+                    Коли рядки тексту наліплені один на одний, а кожен абзац набраний новим шрифтом, мозок читача втомлюється вже на третьому реченні. Порядок у типографіці — запорука поваги до аудиторії!
+                  </p>
+                </div>
+              </div>
+            `;
+            const fEl = document.getElementById('typo-font');
+            const aEl = document.getElementById('typo-align');
+            const lEl = document.getElementById('typo-lh');
+            const card = document.getElementById('typo-card');
+            const sync = () => {
+              card.style.fontFamily = fEl.value === 'inter' ? "'Inter', sans-serif" : 'cursive';
+              card.style.textAlign = aEl.value;
+              card.style.lineHeight = lEl.value;
+              document.getElementById('typo-lh-val').textContent = (+lEl.value).toFixed(1);
+            };
+            [fEl, aEl, lEl].forEach(x => x.addEventListener('input', sync));
+
+            document.getElementById('btn-typo-ok').onclick = () => {
+              if (fEl.value === 'inter' && aEl.value === 'left' && +lEl.value >= 1.4) {
+                completeStage(100, 'Архітектор Тексту', 'Ідеально! Текст задихав, лівий край рівний, а очі ковзають по рядках без перешкод.', 'Оптимальний інтерліньяж для основного тексту становить 130–150% від розміру шрифту (кегля).');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 1.8 [Пікселі проти Вектора]
+        {
+          type: '🔬 ZOOM 800%',
+          title: '8. Пікселі проти Вектора: Тест на масштабування',
+          mentor: 'Покрути повзунок масштабу до 800%! При збільшенні растрові картинки розсипаються на «сходинки»-пікселі, а векторні залишаються ідеально гострими. Відміть обидва ВЕКТОРНІ об’єкти!',
+          hint: 'Потягни повзунок Zoom вправо до 800%: логотип ХНУРЕ та іконка пера залишаться чіткими (це Вектор). Обери їх!',
+          render(box) {
+            const items = [
+              { id: 'v1', name: 'Логотип ХНУРЕ (SVG)', vector: true },
+              { id: 'r1', name: 'Фото котика з чату (JPG)', vector: false },
+              { id: 'v2', name: 'Векторне перо (EPS)', vector: true },
+              { id: 'r2', name: 'Скріншот з Paint (BMP)', vector: false }
+            ];
+            const picked = new Set();
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="p-3.5 rounded-xl bg-nureDark border border-white/10 flex items-center gap-4">
+                  <span class="text-xs font-mono text-nureYellow shrink-0">МАСШТАБ (ZOOM): <strong id="zoom-lbl">100%</strong></span>
+                  <input type="range" id="zoom-slider" min="100" max="800" step="50" value="100" class="w-full accent-nureYellow">
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="zoom-grid"></div>
+                <button id="btn-zoom-check" class="px-6 py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ ПІДТВЕРДИТИ ВЕКТОРНІ ФАЙЛИ</button>
+              </div>
+            `;
+            const grid = document.getElementById('zoom-grid');
+            items.forEach(it => {
+              const card = document.createElement('div');
+              card.className = 'p-4 rounded-2xl bg-nureDark border-2 border-white/15 cursor-pointer text-center space-y-2 transition';
+              card.innerHTML = `
+                <div class="h-24 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center">
+                  <div class="zoom-target transition-transform duration-150 font-black text-nureCyan text-xl ${it.vector ? '' : 'raster-sim'}">
+                    ${it.vector ? '◆ G20' : '🐱'}
+                  </div>
+                </div>
+                <div class="text-xs font-bold text-white">${it.name}</div>
+              `;
+              card.onclick = () => {
+                sfx('click');
+                if (picked.has(it.id)) {
+                  picked.delete(it.id);
+                  card.classList.remove('border-nureCyan', 'bg-nureCyan/10');
+                } else {
+                  picked.add(it.id);
+                  card.classList.add('border-nureCyan', 'bg-nureCyan/10');
+                }
+              };
+              grid.appendChild(card);
+            });
+
+            document.getElementById('zoom-slider').oninput = e => {
+              const z = +e.target.value;
+              document.getElementById('zoom-lbl').textContent = `${z}%`;
+              document.querySelectorAll('.zoom-target').forEach(el => {
+                el.style.transform = `scale(${1 + (z - 100) / 280})`;
+                if (el.classList.contains('raster-sim')) {
+                  el.style.filter = z > 250 ? `blur(${(z - 200) / 180}px) contrast(180%)` : 'none';
+                }
+              });
+            };
+
+            document.getElementById('btn-zoom-check').onclick = () => {
+              if (picked.size === 2 && picked.has('v1') && picked.has('v2')) {
+                completeStage(100, 'Векторний Снайпер', 'Точно! Вектор будується за математичними формулами, тому його можна розтягнути хоч на білборд без втрати якості!', 'Растрова графіка складається з фіксованої сітки пікселів, а векторна — з кривих Безьє.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 1.9 [Правило третин та композиція]
+        {
+          type: '📐 КОМПОЗИЦІЯ',
+          title: '9. Правило третин: Збалансуй обкладинку',
+          mentor: 'Все звалилося в одну купу в нижньому кутку! Натискай на кнопки позицій, щоб розставити Заголовок у верхню третину, Ілюстрацію в центр, а Логотип ХНУРЕ — у правий нижній перетин сітки.',
+          hint: 'Встанови: Заголовок → Верхня третина, Головний арт → Центр композиції, Логотип ХНУРЕ → Правий нижній фокус.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Позиція заголовка:</label>
+                    <select id="comp-head" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="bottom">Знизу поверх логотипа (Звалище)</option>
+                      <option value="top">Верхня силова лінія третин</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Позиція 3D-ілюстрації:</label>
+                    <select id="comp-art" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="corner">Затиснута в кутку</option>
+                      <option value="center">Центральний фокус композиції</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Позиція бейджа ХНУРЕ G20:</label>
+                    <select id="comp-logo" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="overlap">Наїжджає на заголовок</option>
+                      <option value="anchor">Права нижня точка перетину третин</option>
+                    </select>
+                  </div>
+                  <button id="btn-comp-ok" class="w-full py-3 rounded-xl bg-nureMagenta text-white font-extrabold text-sm">✓ ПЕРЕВІРИТИ БАЛАНС СІТКИ</button>
+                </div>
+
+                <!-- Візуальна сітка правила третин 3x3 -->
+                <div class="relative h-72 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 border-2 border-white/20 overflow-hidden p-4">
+                  <div class="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                    <div class="border-r border-b border-nureCyan/30"></div>
+                    <div class="border-r border-b border-nureCyan/30"></div>
+                    <div class="border-b border-nureCyan/30"></div>
+                    <div class="border-r border-b border-nureCyan/30"></div>
+                    <div class="border-r border-b border-nureCyan/30"></div>
+                    <div class="border-b border-nureCyan/30"></div>
+                    <div class="border-r border-nureCyan/30"></div>
+                    <div class="border-r border-nureCyan/30"></div>
+                    <div></div>
+                  </div>
+                  <div id="vis-head" class="absolute bottom-4 left-4 font-black text-base text-white bg-black/50 px-2 py-1 rounded transition-all">МЕДІА МАЙБУТНЬОГО</div>
+                  <div id="vis-art" class="absolute bottom-2 left-2 text-5xl transition-all">🔮</div>
+                  <div id="vis-logo" class="absolute bottom-6 left-6 px-2.5 py-1 rounded bg-nureYellow text-nureDark font-mono font-black text-xs transition-all">ХНУРЕ G20</div>
+                </div>
+              </div>
+            `;
+            const hIn = document.getElementById('comp-head');
+            const aIn = document.getElementById('comp-art');
+            const lIn = document.getElementById('comp-logo');
+            const sync = () => {
+              const vh = document.getElementById('vis-head');
+              const va = document.getElementById('vis-art');
+              const vl = document.getElementById('vis-logo');
+              vh.style.cssText = hIn.value === 'top' ? 'top: 22%; left: 12%;' : 'bottom: 14px; left: 14px;';
+              va.style.cssText = aIn.value === 'center' ? 'top: 50%; left: 50%; transform: translate(-50%,-50%);' : 'bottom: 8px; left: 8px;';
+              vl.style.cssText = lIn.value === 'anchor' ? 'bottom: 22%; right: 14%;' : 'bottom: 24px; left: 24px;';
+            };
+            [hIn, aIn, lIn].forEach(el => el.addEventListener('change', sync));
+
+            document.getElementById('btn-comp-ok').onclick = () => {
+              if (hIn.value === 'top' && aIn.value === 'center' && lIn.value === 'anchor') {
+                completeStage(105, 'Майстер Золотого Перетину', 'Гармонія ідеальна! Око глядача природно рухається від заголовка до ілюстрації й фіксує бренд ХНУРЕ.', 'Перетини ліній правила третин називаються «точками сили» — саме там розміщують ключові акценти.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 1.10 [Фінальний рендер: Бос-баттл з Дедлайном]
+        {
+          type: '🔥 БОС-БАТТЛ МІСІЇ 1',
+          title: '10. Фінальний Preflight перед здачею в друк!',
+          mentor: 'До дедлайну 10 секунд, а замовник уже телефонує! Швидко перемкни всі 4 рубильники макета в правильний стан для здачі в типографію!',
+          hint: 'Для друкованого журналу потрібно: 1) Колір CMYK; 2) Якість 300 DPI; 3) Вильоти 3 мм; 4) Формат PDF/X-4.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                  <div class="text-xs font-mono text-slate-400 mb-2">1. Колірний простір для офсету:</div>
+                  <select id="b1-color" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-sm font-bold">
+                    <option value="rgb">RGB (Для екранів)</option>
+                    <option value="cmyk">CMYK FOGRA39 (Для друку)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                  <div class="text-xs font-mono text-slate-400 mb-2">2. Роздільна здатність растру:</div>
+                  <select id="b1-dpi" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-sm font-bold">
+                    <option value="72">72 DPI (Піксельна каша)</option>
+                    <option value="300">300 DPI (Поліграфічний стандарт)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                  <div class="text-xs font-mono text-slate-400 mb-2">3. Вильоти під обріз (Bleeds):</div>
+                  <select id="b1-bleed" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-sm font-bold">
+                    <option value="0">0 мм (Ризик білої смуги)</option>
+                    <option value="3">3 мм (Запас для гільйотини)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                  <div class="text-xs font-mono text-slate-400 mb-2">4. Фінальний файл релізу:</div>
+                  <select id="b1-fmt" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-sm font-bold">
+                    <option value="paint">Фінал_фінал_2.bmp</option>
+                    <option value="pdfx4">NURE_Magazine_Release.pdf (PDF/X-4)</option>
+                  </select>
+                </div>
+              </div>
+              <button id="btn-boss1" class="mt-5 w-full py-3.5 rounded-xl bg-gradient-to-r from-nureYellow to-emerald-400 text-nureDark font-black text-base shadow-lg">
+                🚀 ВІДПРАВИТИ В ДРУК І ЗАВЕРШИТИ МІСІЮ 1!
+              </button>
+            `;
+            document.getElementById('btn-boss1').onclick = () => {
+              const ok = document.getElementById('b1-color').value === 'cmyk' &&
+                         document.getElementById('b1-dpi').value === '300' &&
+                         document.getElementById('b1-bleed').value === '3' &&
+                         document.getElementById('b1-fmt').value === 'pdfx4';
+              if (ok) {
+                completeStage(150, 'Переможець Дедлайну', 'Preflight пройдено на 100%! Файл полетів у друкарню без жодної помилки.', 'PDF/X-4 — міжнародний стандарт обміну готовими до друку макетами зі збереженням прозоростей та колірних профілів.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        }
+      ],
+
+      // ======================================================================
+      // МІСІЯ 2: «ПОЛІГРАФІЧНИЙ ДЕТЕКТИВ: ВІД ПІКСЕЛЯ ДО КНИГИ» (10 ЕТАПІВ)
+      // ======================================================================
+      2: [
+        // 2.1 [2D-ІГРОВИЙ СВІТ: Друкарський цех кафедри МСТ]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '1. Друкарський цех кафедри МСТ',
+          mentor: 'Ласкаво просимо в реальну поліграфію! Пройди між офсетною машиною та різаком, збери 4 обов’язкові інструменти друкаря (Лупу-лінійку, Денситометр, Пантонник і Інструкцію з ТБ)!',
+          hint: 'Керуй персонажем по цеху (WASD / стрілки / тап) і збери всі 4 предмети.',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 70, y: 210 },
+              objectiveText: 'Збери 4 інструменти поліграфіста у друкарському цеху!',
+              legendText: 'Денситометр вимірює оптичну щільність фарби, а пантонник (Pantone) — еталонні плашкові кольори.',
+              obstacles: [
+                { x: 190, y: 70, w: 160, h: 80, label: '⚙️ Офсетна машина' },
+                { x: 470, y: 250, w: 160, h: 80, label: '✂️ Гільйотина' }
+              ],
+              items: [
+                { x: 130, y: 340, icon: '🔍', label: 'Лупа 10x', color: '#00D2FF' },
+                { x: 420, y: 80, icon: '📟', label: 'Денситометр', color: '#FF2E93' },
+                { x: 710, y: 90, icon: '🎨', label: 'Пантонник', color: '#FFD600' },
+                { x: 710, y: 340, icon: '🦺', label: 'Інструкція ТБ', color: '#10B981' }
+              ],
+              onWin: () => completeStage(120, 'Інженер Цеху МСТ', 'Спорядження зібрано! З технікою безпеки й денситометром ти готовий до будь-якого тиражу.', 'Оптична лупа з мікрометричною шкалою дозволяє поліграфісту перевірити суміщення фарб з точністю до 0.05 мм.')
+            });
+          }
+        },
+        // 2.2 [Лабораторія паперу]
+        {
+          type: '📄 МАТЕРІАЛОЗНАВСТВО',
+          title: '2. Лабораторія паперу: Щільність (г/м²)',
+          mentor: 'Не можна друкувати візитівку на тонкому газетному папері — вона зімнеться у кишені! Підбери правильну щільність паперу для кожного з 3 замовлень.',
+          hint: 'Шкільний зошит — 65–80 г/м², Глянцевий журнал — 130 г/м², Щільна візитівка — 300–350 г/м².',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">📓</div>
+                    <div class="font-bold text-white">1. Шкільний зошит</div>
+                    <select id="p-note" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="350">Картон 350 г/м² (як обкладинка)</option>
+                      <option value="70">Офсетний папір 70 г/м²</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">📰</div>
+                    <div class="font-bold text-white">2. Глянцевий журнал</div>
+                    <select id="p-mag" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="130">Крейдований глянець 130 г/м²</option>
+                      <option value="45">Газетний папір 45 г/м²</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">💳</div>
+                    <div class="font-bold text-white">3. Преміум-візитівка</div>
+                    <select id="p-card" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="80">Офісний папір 80 г/м²</option>
+                      <option value="350">Щільний крейдований 350 г/м²</option>
+                    </select>
+                  </div>
+                </div>
+                <button id="btn-paper-ok" class="w-full py-3 rounded-xl bg-nureMagenta text-white font-extrabold text-sm">✓ ВІДПРАВИТИ ПАПІР НА СКЛАД</button>
+              </div>
+            `;
+            document.getElementById('btn-paper-ok').onclick = () => {
+              if (document.getElementById('p-note').value === '70' &&
+                  document.getElementById('p-mag').value === '130' &&
+                  document.getElementById('p-card').value === '350') {
+                completeStage(100, 'Технолог Паперового Світу', 'Браво! Ти безпомилково підібрав граматуру паперу під кожне завдання.', 'Граматура — це маса 1 квадратного метра паперу в грамах (г/м²). Звичайний офісний аркуш А4 має щільність 80 г/м².');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.3 [Тренажер гільйотини: Вильоти (Bleeds)]
+        {
+          type: '✂️ ГІЛЬЙОТИНА',
+          title: '3. Тренажер гільйотини: Налаштуй вильоти (Bleeds)',
+          mentor: 'Ніж промислової гільйотини ріже стопу з 500 аркушів і може зсунутися на 1–2 мм! Розтягни фон листівки за лінію різу на 3 мм, щоб після обрізки не лишилося білої рамки!',
+          hint: 'Потягни повзунок «Виліт фону» до 3–4 мм і натисни «Опустити ніж гільйотини».',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="flex justify-between text-xs font-mono">
+                      <span>Виліт фону за межі лінії різу:</span>
+                      <span id="bleed-mm" class="text-nureCyan font-bold">0 мм</span>
+                    </div>
+                    <input type="range" id="bleed-range" min="0" max="5" step="1" value="0" class="w-full accent-nureCyan">
+                  </div>
+                  <button id="btn-cut" class="w-full py-3 rounded-xl bg-nureYellow text-nureDark font-extrabold text-sm">✂️ ОПУСТИТИ НІЖ ГІЛЬЙОТИНИ</button>
+                  <p id="cut-res" class="text-xs font-mono text-slate-400"></p>
+                </div>
+
+                <!-- Візуалізація аркуша під ножем -->
+                <div class="h-64 rounded-2xl bg-white p-6 flex items-center justify-center relative overflow-hidden">
+                  <div id="bleed-art" class="w-48 h-36 bg-gradient-to-r from-nureCyan to-nureMagenta rounded flex items-center justify-center text-white font-black text-sm transition-all">
+                    ЛИСТІВКА ХНУРЕ
+                  </div>
+                  <!-- Пунктирна лінія ножа -->
+                  <div class="absolute w-52 h-40 border-2 border-dashed border-rose-600 pointer-events-none flex items-end justify-end p-1">
+                    <span class="text-[10px] font-mono bg-rose-600 text-white px-1">ЛІНІЯ РІЗУ</span>
+                  </div>
+                </div>
+              </div>
+            `;
+            const rng = document.getElementById('bleed-range');
+            const art = document.getElementById('bleed-art');
+            rng.oninput = () => {
+              const v = +rng.value;
+              document.getElementById('bleed-mm').textContent = `${v} мм`;
+              art.style.width = `${192 + v * 12}px`;
+              art.style.height = `${144 + v * 10}px`;
+            };
+            document.getElementById('btn-cut').onclick = () => {
+              const v = +rng.value;
+              if (v >= 3) {
+                completeStage(105, 'Снайпер Гільйотини', `Чітко! Завдяки вильоту ${v} мм край листівки залитий кольором без жодної білої щілини!`, 'У поліграфії стандартний виліт під обріз (Bleed) становить 2–5 мм з кожного боку виробу.');
+              } else {
+                sfx('hit');
+                document.getElementById('cut-res').textContent = '❌ Брак! Після різу по краю залишилася біла паперова смуга. Збільш виліт до 3 мм!';
+                document.getElementById('cut-res').className = 'text-xs font-mono text-rose-400';
+              }
+            };
+          }
+        },
+        // 2.4 [Оптична лупа: Растр і муар]
+        {
+          type: '🔍 РАСТРУВАННЯ',
+          title: '4. Оптична лупа: Переможи хвилястий «муар»',
+          mentor: 'При накладанні сіток фарб під неправильним кутом на портреті з’являється бридкий хвилястий візерунок — МУАР! Підбери класичний кут розвороту растру (45°) та лініатуру 175 LPI.',
+          hint: 'Обери лініатуру 175 LPI та кут повороту растру 45°, щоб сітка зникла.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Лініатура растру (LPI):</label>
+                    <select id="m-lpi" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="65">65 LPI (Грубий газетний растр)</option>
+                      <option value="175">175 LPI (Високоякісний журнальний)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Кут повороту растрової сітки:</label>
+                    <select id="m-angle" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="0">0° (Конфлікт сіток — сильний муар!)</option>
+                      <option value="45">45° (Класична поліграфічна розетка)</option>
+                    </select>
+                  </div>
+                  <button id="btn-moire-ok" class="w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ ЗАФІКСУВАТИ РАСТРОВУ РОЗЕТКУ</button>
+                </div>
+
+                <div class="h-64 rounded-2xl bg-slate-900 border border-white/15 relative overflow-hidden flex items-center justify-center">
+                  <div class="w-40 h-40 rounded-full bg-gradient-to-tr from-nureCyan via-nureMagenta to-nureYellow flex items-center justify-center text-5xl">🖼️</div>
+                  <div id="moire-overlay" class="absolute inset-0 opacity-70 pointer-events-none transition-opacity"
+                       style="background-image: repeating-linear-gradient(12deg, rgba(0,0,0,0.8) 0px, rgba(0,0,0,0.8) 2px, transparent 2px, transparent 6px), repeating-linear-gradient(-14deg, rgba(255,255,255,0.4) 0px, rgba(255,255,255,0.4) 2px, transparent 2px, transparent 5px);">
+                  </div>
+                </div>
+              </div>
+            `;
+            const lpi = document.getElementById('m-lpi');
+            const ang = document.getElementById('m-angle');
+            const ov = document.getElementById('moire-overlay');
+            const sync = () => {
+              ov.style.opacity = (lpi.value === '175' && ang.value === '45') ? '0.04' : '0.7';
+            };
+            [lpi, ang].forEach(x => x.addEventListener('change', sync));
+
+            document.getElementById('btn-moire-ok').onclick = () => {
+              if (lpi.value === '175' && ang.value === '45') {
+                completeStage(110, 'Приборкувач Муару', 'Муар зник без сліду! Око бачить плавний фотореалістичний відбиток.', 'У чотириколірному друці кути растру для C, M, Y, K розводять на 15°–30° (наприклад: 15°, 75°, 0°, 45°), щоб утворилася непомітна «розетка».');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.5 [Збірка розвороту книги (Спуск шпальт)]
+        {
+          type: '📖 СПУСК ШПАЛЬТ',
+          title: '5. Головоломка зошита: Спуск 4 сторінок',
+          mentor: 'Візьми звичайний аркуш паперу та зігни його навпіл — вийде книжечка на 4 сторінки! На лицьовій стороні друкується Сторінка 4 зліва і Сторінка 1 справа. А які сторінки будуть на звороті?',
+          hint: 'Якщо спереду стоять [4 | 1], то на зворотному боці аркуша зліва буде Сторінка 2, а справа — Сторінка 3 ([2 | 3])!',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-nureCyan/40 text-center space-y-2">
+                    <div class="text-xs font-mono text-nureCyan">ЛИЦЬОВА СТОРОНА АРКУША (ГОТОВО)</div>
+                    <div class="grid grid-cols-2 gap-2 h-28">
+                      <div class="rounded-lg bg-white/10 flex items-center justify-center font-black text-xl">Стор. 4</div>
+                      <div class="rounded-lg bg-white/10 flex items-center justify-center font-black text-xl">Стор. 1</div>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-nureYellow/40 text-center space-y-2">
+                    <div class="text-xs font-mono text-nureYellow">ЗВОРОТНА СТОРОНА АРКУША (НАЛАШТУЙ)</div>
+                    <div class="grid grid-cols-2 gap-2 h-28">
+                      <select id="imp-left" class="rounded-lg bg-nureCard border border-white/20 text-center font-black text-base">
+                        <option value="3">Стор. 3</option>
+                        <option value="2">Стор. 2</option>
+                      </select>
+                      <select id="imp-right" class="rounded-lg bg-nureCard border border-white/20 text-center font-black text-base">
+                        <option value="2">Стор. 2</option>
+                        <option value="3">Стор. 3</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <button id="btn-imp-ok" class="w-full py-3 rounded-xl bg-nureYellow text-nureDark font-extrabold text-sm">✓ ЗІГНУТИ АРКУШ І ПЕРЕВІРИТИ НУМЕРАЦІЮ</button>
+              </div>
+            `;
+            document.getElementById('btn-imp-ok').onclick = () => {
+              if (document.getElementById('imp-left').value === '2' && document.getElementById('imp-right').value === '3') {
+                completeStage(115, 'Майстер Спуску Шпальт', 'Геніально! При згинанні аркуша сторінки йдуть строго 1 → 2 → 3 → 4!', 'Сума номерів парних сторінок на одному друкарському розвороті 4-сторінкового зошита завжди дорівнює 5 (4+1=5 та 2+3=5).');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.6 [2D-ІГРОВИЙ СВІТ: Склад Фарб і Лаків]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '6. Склад Спецфарб і Лаків',
+          mentor: 'Для обкладинки преміум-каталогу потрібні спецефекти! Пройди складом, збери бочки з УФ-лаком, Золотою фольгою та Термофарбою, але не наступи на розлиті калюжі розчинника!',
+          hint: 'Обходь фіолетові калюжі розчинника і збери 3 контейнери спецефектів.',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 70, y: 70 },
+              objectiveText: 'Збери 3 спецматеріали, оминаючи розлитий розчинник!',
+              legendText: 'Вибірковий УФ-лак створює об’ємний глянець поверх матової ламінації.',
+              obstacles: [
+                { x: 180, y: 140, w: 180, h: 45, label: 'Палети з папером' },
+                { x: 460, y: 220, w: 180, h: 45, label: 'Стелаж хімії' }
+              ],
+              hazards: [
+                { x: 270, y: 290, r: 26, icon: '🧪', label: 'Розчинник', hitMsg: 'Ти послизнувся на розчиннику!' },
+                { x: 540, y: 110, r: 26, icon: '☣️', label: 'Ацетон', hitMsg: 'Пари розчинника збили з курсу!' }
+              ],
+              items: [
+                { x: 110, y: 340, icon: '✨', label: 'УФ-лак', color: '#00D2FF' },
+                { x: 400, y: 80, icon: '👑', label: 'Золота фольга', color: '#FFD600' },
+                { x: 730, y: 340, icon: '🌡️', label: 'Термофарба', color: '#FF2E93' }
+              ],
+              onWin: () => completeStage(125, 'Алхімік Оздоблення', 'Усі спецматеріали на місці! Обкладинка блищатиме на полицях краще за діамант.', 'Післядрукарське оздоблення (тиснення фольгою, конгрев, УФ-лак) перетворює звичайний аркуш на тактильний арт-об’єкт.')
+            });
+          }
+        },
+        // 2.7 [Технології друку: Що чим друкують?]
+        {
+          type: '🏭 ТЕХНОЛОГІЇ ДРУКУ',
+          title: '7. Що чим друкують? Обери спосіб друку',
+          mentor: 'Кожен тираж має свою економіку: друкувати 1 футболку на величезній офсетній машині — розорення! Підбери оптимальний спосіб друку для 3 різних виробів.',
+          hint: 'Газета 100 000 шт. → Офсет; 1 іменна листівка → Цифровий друк; Гнучка етикетка на пляшку → Флексографія.',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">🗞️</div>
+                    <div class="font-bold text-white">Газета (100 000 прим.)</div>
+                    <select id="t-news" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="digital">Цифровий лазерний принтер</option>
+                      <option value="offset">Рулонний офсетний друк</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">💌</div>
+                    <div class="font-bold text-white">1 іменний диплом за 5 хв</div>
+                    <select id="t-one" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="digital">Цифровий друк (без форм)</option>
+                      <option value="offset">Офсетний друк із формами</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                    <div class="text-2xl">🧴</div>
+                    <div class="font-bold text-white">Плівкова етикетка на воду</div>
+                    <select id="t-flex" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                      <option value="flexo">Флексографія (гнучкі форми)</option>
+                      <option value="letter">Дерев'яні літери Гутенберга</option>
+                    </select>
+                  </div>
+                </div>
+                <button id="btn-tech-ok" class="w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ ЗАПУСТИТИ ВИРОБНИЦТВО</button>
+              </div>
+            `;
+            document.getElementById('btn-tech-ok').onclick = () => {
+              if (document.getElementById('t-news').value === 'offset' &&
+                  document.getElementById('t-one').value === 'digital' &&
+                  document.getElementById('t-flex').value === 'flexo') {
+                completeStage(105, 'Стратег Виробництва', 'Ідеальний розрахунок! Ти заощадив друкарні бюджет і час.', 'Флексографія використовує еластичні полімерні форми і є королевою друку пакування та етикеток.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.8 [Дефекти друку — Знайди причину]
+        {
+          type: '🔎 КОНТРОЛЬ ЯКОСТІ',
+          title: '8. Детектив ОТК: Двоїння контурів (Неприводка)',
+          mentor: 'Поглянь на контрольний відбиток: кольорові контури Cyan і Magenta роз’їхалися в різні боки, і зображення двоїться наче без 3D-окулярів! Вкажи точну назву цього поліграфічного дефекту.',
+          hint: 'Коли друкарські секції не потрапляють фарбою одна в одну, це називається «Неприводка фарб (Misregistration)».',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="h-56 rounded-2xl bg-white flex items-center justify-center relative overflow-hidden">
+                  <div class="text-4xl font-black text-cyan-500/80 -translate-x-2 -translate-y-1">ХНУРЕ G20</div>
+                  <div class="text-4xl font-black text-pink-500/80 translate-x-2 translate-y-1 absolute">ХНУРЕ G20</div>
+                </div>
+                <div class="space-y-3">
+                  <button onclick="checkDefect(true)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left text-sm font-bold">
+                    А) Неприводка фарб (розбіжність суміщення секцій)
+                  </button>
+                  <button onclick="checkDefect(false)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left text-sm font-bold">
+                    Б) Закінчився папір у лотку
+                  </button>
+                  <button onclick="checkDefect(false)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left text-sm font-bold">
+                    В) Занадто дрібний шрифт
+                  </button>
+                </div>
+              </div>
+            `;
+            window.checkDefect = isOk => {
+              if (isOk) {
+                completeStage(100, 'Інспектор Якості ОТК', 'Діагноз точний! Оператор підкрутить приводку циліндрів — і текст стане кришталево чітким.', 'Для контролю приводки по краях аркуша друкують спеціальні хрестики (Registration Marks) усіма 4 фарбами.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.9 [Еко-пакування та розгортка]
+        {
+          type: '📦 КОНСТРУКТОР ПАКУВАННЯ',
+          title: '9. Розгортка фірмової коробки мерчу ХНУРЕ',
+          mentor: 'На кресленні (штанцформі) пакування є два типи ліній: суцільна (Ніж — ріже картон наскрізь) та пунктирна (Біговка — продавлює канавку для рівного згину). Розшифруй лінії правильно!',
+          hint: 'Суцільна лінія = Різання (Cut), Пунктирна лінія = Згин / Бігування (Crease).',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="p-6 rounded-2xl bg-nureDark border border-white/15 flex items-center justify-center">
+                  <svg viewBox="0 0 220 140" class="w-full max-w-xs">
+                    <rect x="60" y="30" width="100" height="80" fill="rgba(0,210,255,0.12)" stroke="#FFD600" stroke-width="2" stroke-dasharray="6,4"/>
+                    <polygon points="60,30 30,45 30,95 60,110" fill="none" stroke="#FF2E93" stroke-width="2.5"/>
+                    <polygon points="160,30 190,45 190,95 160,110" fill="none" stroke="#FF2E93" stroke-width="2.5"/>
+                    <text x="110" y="74" fill="#fff" font-size="11" text-anchor="middle" font-family="monospace">ДНО КОРОБКИ</text>
+                  </svg>
+                </div>
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-mono text-pink-400 mb-1">Суцільна рожева лінія по контуру:</label>
+                    <select id="box-solid" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="fold">Лінія згину</option>
+                      <option value="cut">Лінія наскрізного різу (Висікання)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-nureYellow mb-1">Пунктирна жовта лінія всередині:</label>
+                    <select id="box-dash" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="crease">Лінія бігування (згину)</option>
+                      <option value="cut">Лінія відрізу</option>
+                    </select>
+                  </div>
+                  <button id="btn-box-ok" class="w-full py-3 rounded-xl bg-nureMagenta text-white font-extrabold text-sm">✓ ЗАПУСТИТИ ШТАНЦФОРМУ</button>
+                </div>
+              </div>
+            `;
+            document.getElementById('btn-box-ok').onclick = () => {
+              if (document.getElementById('box-solid').value === 'cut' && document.getElementById('box-dash').value === 'crease') {
+                completeStage(105, 'Інженер Пакування', 'Коробка склалася без жодного залому картону!', 'Бігування (від нім. biegen — гнути) ущільнює волокна щільного картону, щоб при згинанні не тріскалася фарба.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 2.10 [Запуск тиражу!]
+        {
+          type: '🔥 БОС-БАТТЛ МІСІЇ 2',
+          title: '10. Пульт керування офсетною машиною!',
+          mentor: 'Тираж 15 000 журналів ХНУРЕ готовий до старту! Вистав усі 3 датчики пульта у зелену робочу зону (Швидкість 10 000 арк/год, Подача фарби 100%, Вологість 55%) і тисни ПУСК!',
+          hint: 'Постав повзунки точно в діапазон: Швидкість 9–11 тис., Фарба 95–105%, Зволоження 50–60%.',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <div class="text-xs font-mono text-slate-400">Швидкість (норма 10 тис.): <strong id="p-spd-v" class="text-nureCyan">4</strong></div>
+                    <input type="range" id="p-spd" min="2" max="15" value="4" class="w-full mt-2 accent-nureCyan">
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <div class="text-xs font-mono text-slate-400">Подача фарби (норма 100%): <strong id="p-ink-v" class="text-nureMagenta">50%</strong></div>
+                    <input type="range" id="p-ink" min="50" max="150" step="5" value="50" class="w-full mt-2 accent-nureMagenta">
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <div class="text-xs font-mono text-slate-400">Зволоження (норма 55%): <strong id="p-wet-v" class="text-nureYellow">20%</strong></div>
+                    <input type="range" id="p-wet" min="20" max="90" step="5" value="20" class="w-full mt-2 accent-nureYellow">
+                  </div>
+                </div>
+                <button id="btn-press-start" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-nureMagenta to-nureYellow text-nureDark font-black text-base">
+                  🖨️ ЗАПУСТИТИ ТИРАЖ 15 000 ПРИМІРНИКІВ!
+                </button>
+              </div>
+            `;
+            const s1 = document.getElementById('p-spd'), s2 = document.getElementById('p-ink'), s3 = document.getElementById('p-wet');
+            s1.oninput = () => document.getElementById('p-spd-v').textContent = s1.value;
+            s2.oninput = () => document.getElementById('p-ink-v').textContent = s2.value + '%';
+            s3.oninput = () => document.getElementById('p-wet-v').textContent = s3.value + '%';
+
+            document.getElementById('btn-press-start').onclick = () => {
+              if (+s1.value >= 9 && +s1.value <= 11 && +s2.value >= 95 && +s2.value <= 105 && +s3.value >= 50 && +s3.value <= 60) {
+                completeStage(150, 'Шеф-Друкар ХНУРЕ', 'Машина гуде як спорткар! Усі 15 000 примірників вийшли без жодного бракованого аркуша!', 'Офсетний друк базується на фізико-хімічному принципі взаємного відштовхування води та масляної фарби.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        }
+      ],
+
+      // ======================================================================
+      // МІСІЯ 3: «МЕДІАПРОРИВ: КРОС-МЕДІА, UX ТА AR-ВИДАННЯ» (10 ЕТАПІВ)
+      // ======================================================================
+      3: [
+        // 3.1 [2D-ІГРОВИЙ СВІТ: Медіа-хаб та Студія ХНУРЕ]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '1. Медіа-хаб та Студія ХНУРЕ',
+          mentor: 'Сьогодні знімаємо інтерактивний медіапроєкт! Пробіжися студією між хромакеєм та монтажною, збери 4 цифрові асети: Відеофайл, 3D-модель, Аудіодоріжку та AR-скрипт!',
+          hint: 'Керуй персонажем по студії та збери всі 4 медіа-файли.',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 80, y: 210 },
+              objectiveText: 'Збери 4 мультимедійні асети у студії ХНУРЕ!',
+              legendText: 'Сучасний фахівець G20 створює не лише паперові книги, а й інтерактивні цифрові медіасистеми.',
+              obstacles: [
+                { x: 220, y: 80, w: 140, h: 75, label: '🟩 Хромакей' },
+                { x: 470, y: 260, w: 150, h: 75, label: '🎛️ Монтажний пульт' }
+              ],
+              items: [
+                { x: 140, y: 340, icon: '🎬', label: 'Відео MP4', color: '#00D2FF' },
+                { x: 420, y: 75, icon: '🧊', label: '3D-модель', color: '#FF2E93' },
+                { x: 700, y: 90, icon: '🎙️', label: 'Аудіо WAV', color: '#FFD600' },
+                { x: 720, y: 340, icon: '⚡', label: 'AR-скрипт', color: '#10B981' }
+              ],
+              onWin: () => completeStage(120, 'Продюсер Медіа-Хабу', 'Усі файли на монтажному столі! Студія ХНУРЕ готова до запису хіта.', 'Кросмедійність — це публікація єдиного контенту одночасно у друкованому, веб-, відео- та AR-форматах.')
+            });
+          }
+        },
+        // 3.2 [Оптимізація медіа для вебу]
+        {
+          type: '⚡ WEB-ОПТИМІЗАЦІЯ',
+          title: '2. Не змушуй сайт вантажитись 40 секунд!',
+          mentor: 'Хтось завантажив на сайт фотографії у важкому форматі BMP по 35 МБ кожна — у користувачів сів павербанк, поки сторінка відкривалась! Обери сучасні легкі веб-формати.',
+          hint: 'Для фотографій у вебі найкращий формат WebP або AVIF, а для логотипа — векторний SVG.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                  <div class="text-sm font-bold text-white">1. Фоторепортаж зі студентського хакатону:</div>
+                  <select id="w-photo" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-xs">
+                    <option value="bmp">Нестиснутий BMP (38 МБ — вбивця трафіку)</option>
+                    <option value="webp">Сучасний WebP / AVIF (190 КБ — миттєво!)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                  <div class="text-sm font-bold text-white">2. Іконки меню та логотип факультету:</div>
+                  <select id="w-icon" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-xs">
+                    <option value="svg">Векторний SVG (4 КБ, чіткий на Retina)</option>
+                    <option value="gif">Старий GIF 256 кольорів (піксельний)</option>
+                  </select>
+                </div>
+              </div>
+              <button id="btn-web-opt" class="mt-4 w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">⚡ ОПТИМІЗУВАТИ ЗАВАНТАЖЕННЯ САЙТУ</button>
+            `;
+            document.getElementById('btn-web-opt').onclick = () => {
+              if (document.getElementById('w-photo').value === 'webp' && document.getElementById('w-icon').value === 'svg') {
+                completeStage(100, 'Оптимізатор Трафіку', 'Швидкість завантаження зросла у 150 разів! Google PageSpeed ставить 100/100.', 'Формат AVIF та WebP стискають зображення на 30–50% ефективніше за старий JPEG без втрати якості.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.3 [UX-детектив мобільного журналу]
+        {
+          type: '📱 MOBILE UX',
+          title: '3. Полагодь мобільну версію медіа-порталу',
+          mentor: '85% студентів читають новини зі смартфона, а на нашому макеті кнопка настільки крихітна, що по ній не влучиш пальцем, і з’явився горизонтальний скрол! Виправ UX!',
+          hint: 'Увімкни адаптивність (100% ширини) та збільш висоту кнопки до 48 px.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Розмір кнопки «Читати статтю»:</label>
+                    <select id="ux-btn-sz" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="tiny">14 px (Мікроскопічна — не влучиш!)</option>
+                      <option value="touch">48 px (Зручна тач-зона під палець)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-mono text-slate-400 mb-1">Ширина контейнера статті:</label>
+                    <select id="ux-wrap" class="w-full p-2.5 rounded-xl bg-nureDark border border-white/20 text-sm">
+                      <option value="overflow">Фіксована 900px (Вилазить за екран)</option>
+                      <option value="fluid">Адаптивна 100% (Mobile-First)</option>
+                    </select>
+                  </div>
+                  <button id="btn-ux-ok" class="w-full py-3 rounded-xl bg-nureYellow text-nureDark font-extrabold text-sm">✓ ЗАСТОСУВАТИ MOBILE-FIRST UX</button>
+                </div>
+
+                <!-- Макет смартфона -->
+                <div class="mx-auto w-60 rounded-3xl bg-slate-900 border-4 border-slate-700 p-4 space-y-3 overflow-hidden">
+                  <div class="w-16 h-1.5 bg-slate-700 rounded-full mx-auto"></div>
+                  <div id="phone-box" class="bg-nureCard p-3 rounded-xl space-y-2 transition-all" style="width: 340px;">
+                    <div class="font-bold text-sm text-white">Медіа-дайджест G20</div>
+                    <p class="text-xs text-slate-400">Як створюють інтерактивні журнали у ХНУРЕ...</p>
+                    <button id="phone-cta" class="bg-nureCyan text-nureDark font-bold rounded-lg px-2 text-[9px] h-4 transition-all">Читати</button>
+                  </div>
+                </div>
+              </div>
+            `;
+            const bSz = document.getElementById('ux-btn-sz');
+            const wrp = document.getElementById('ux-wrap');
+            const sync = () => {
+              document.getElementById('phone-box').style.width = wrp.value === 'fluid' ? '100%' : '340px';
+              const cta = document.getElementById('phone-cta');
+              cta.style.height = bSz.value === 'touch' ? '44px' : '16px';
+              cta.style.width = bSz.value === 'touch' ? '100%' : 'auto';
+              cta.style.fontSize = bSz.value === 'touch' ? '13px' : '9px';
+            };
+            [bSz, wrp].forEach(x => x.addEventListener('change', sync));
+
+            document.getElementById('btn-ux-ok').onclick = () => {
+              if (bSz.value === 'touch' && wrp.value === 'fluid') {
+                completeStage(105, 'Ергономіст Інтерфейсів', 'Тепер сайтом зручно користуватися навіть однією рукою у транспорті!', 'За рекомендаціями Apple та Google мінімальний розмір інтерактивної кнопки на сенсорному екрані — 44–48 пікселів.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.4 [Аудіо та відео: Синхронізація]
+        {
+          type: '🎬 ВІДЕОМОНТАЖ',
+          title: '4. Налаштуй параметри промо-ролика кафедри',
+          mentor: 'На відеодоріжці звук відстає від губ ведучого, а на фоні гуде вентилятор! Налаштуй плавні 60 FPS, прибери фоновий шум (Noise Reduction) та синхронізуй звук у 0 мс.',
+          hint: 'Встанови: FPS = 60, Шумозаглушення = Увімкнено, Затримка аудіо = 0 мс.',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <label class="text-xs font-mono text-slate-400 block mb-1">Частота кадрів (FPS):</label>
+                    <select id="v-fps" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-sm">
+                      <option value="12">12 FPS (Слайд-шоу)</option>
+                      <option value="60">60 FPS (Плавний рух)</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <label class="text-xs font-mono text-slate-400 block mb-1">ШІ-очищення голосу:</label>
+                    <select id="v-denoise" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-sm">
+                      <option value="off">Вимкнено (Гул вентилятора)</option>
+                      <option value="on">Увімкнено (Студійний голос)</option>
+                    </select>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-nureDark border border-white/15">
+                    <label class="text-xs font-mono text-slate-400 block mb-1">Зсув аудіо (Lip-Sync): <strong id="v-sync-v" class="text-nureCyan">+300 мс</strong></label>
+                    <input type="range" id="v-sync" min="-300" max="300" step="50" value="300" class="w-full mt-1 accent-nureCyan">
+                  </div>
+                </div>
+                <button id="btn-vid-ok" class="w-full py-3 rounded-xl bg-nureMagenta text-white font-extrabold text-sm">🎬 ВІДРЕНДЕРИТИ ВІДЕОРОЛИК</button>
+              </div>
+            `;
+            document.getElementById('v-sync').oninput = e => {
+              document.getElementById('v-sync-v').textContent = `${e.target.value} мс`;
+            };
+            document.getElementById('btn-vid-ok').onclick = () => {
+              if (document.getElementById('v-fps').value === '60' &&
+                  document.getElementById('v-denoise').value === 'on' &&
+                  +document.getElementById('v-sync').value === 0) {
+                completeStage(105, 'Саунд- та Відеоінженер', 'Звук і картинка злилися в єдине ціле — ролик готовий для YouTube та TikTok!', 'Навіть розсинхронізація звуку на 80 мс уже помітна людському оку як дискомфорт.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.5 [Інтерактивна книга з AR (Доповнена реальність)]
+        {
+          type: '🔮 ДОПОВНЕНА РЕАЛЬНІСТЬ',
+          title: '5. Оживи друкований буклет ХНУРЕ через WebAR',
+          mentor: 'Наводиш камеру смартфона на паперову сторінку — і з неї вилітає 3D-макет університету! Прив’яжи правильні цифрові тригери до 3 AR-маркерів на буклеті.',
+          hint: 'Обкладинка → 3D-логотип ХНУРЕ; Схема кампусу → Інтерактивна 3D-карта; Фото випускників → Відео-привітання.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureCyan/40 space-y-2">
+                  <div class="text-xs font-mono text-nureCyan">МАРКЕР #1: ОБКЛАДИНКА</div>
+                  <select id="ar-1" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="3dlogo">3D-анімація логотипа G20</option>
+                    <option value="err">Помилка 404</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureMagenta/40 space-y-2">
+                  <div class="text-xs font-mono text-nureMagenta">МАРКЕР #2: СХЕМА КОРПУСІВ</div>
+                  <select id="ar-2" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="txt">Сухий текст без картинок</option>
+                    <option value="3dmap">Інтерактивний 3D-тур лабораторіями</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureYellow/40 space-y-2">
+                  <div class="text-xs font-mono text-nureYellow">МАРКЕР #3: ГАЛЕРЕЯ</div>
+                  <select id="ar-3" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="vid">Відео-історії успіху студентів</option>
+                    <option value="none">Порожній екран</option>
+                  </select>
+                </div>
+              </div>
+              <button id="btn-ar-ok" class="mt-4 w-full py-3 rounded-xl bg-gradient-to-r from-nureCyan to-nureMagenta text-nureDark font-black text-sm">📱 ТЕСТУВАТИ AR-БУКЛЕТ КАМЕРОЮ</button>
+            `;
+            document.getElementById('btn-ar-ok').onclick = () => {
+              if (document.getElementById('ar-1').value === '3dlogo' &&
+                  document.getElementById('ar-2').value === '3dmap' &&
+                  document.getElementById('ar-3').value === 'vid') {
+                completeStage(115, 'Архітектор WebAR', 'Магія спрацювала! Паперовий буклет ожив прямо на екрані смартфона!', 'Технологія WebAR дозволяє запускати доповнену реальність прямо у браузері без встановлення окремих додатків.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.6 [2D-ІГРОВИЙ СВІТ: Кібер-безпека та Авторське право]
+        {
+          type: '🕹️ 2D-ІГРОВИЙ СВІТ',
+          title: '6. Серверний коридор: Захист авторського права',
+          mentor: 'Піратські боти намагаються вкрасти наші ексклюзивні ілюстрації без вказання авторства! Пройди серверною, збери 3 ліцензії Creative Commons та Водяний знак, оминаючи піратських ботів!',
+          hint: 'Обходь рухомих піратських ботів і збери 3 захисні токени.',
+          render(box) {
+            mount2DWorld(box, {
+              start: { x: 70, y: 210 },
+              objectiveText: 'Збери 3 ліцензії захисту контенту та обійди піратських ботів!',
+              legendText: 'Creative Commons (CC) — система відкритих ліцензій, що чітко визначає правила використання медіаконтенту.',
+              obstacles: [
+                { x: 250, y: 110, w: 50, h: 200, label: 'Сервер 1' },
+                { x: 520, y: 110, w: 50, h: 200, label: 'Сервер 2' }
+              ],
+              hazards: [
+                { x: 390, y: 70, r: 22, vy: 2.8, minY: 50, maxY: 370, icon: '🏴‍☠️', label: 'Пірат-бот', hitMsg: 'Піратський бот скопіював файл без ліцензії!' },
+                { x: 660, y: 350, r: 22, vy: -2.6, minY: 50, maxY: 370, icon: '🤖', label: 'Спам-краулер', hitMsg: 'Спам-бот перекрив шлях!' }
+              ],
+              items: [
+                { x: 150, y: 70, icon: '©️', label: 'Ліцензія CC-BY', color: '#00D2FF' },
+                { x: 390, y: 210, icon: '🛡️', label: 'Водяний знак', color: '#FFD600' },
+                { x: 740, y: 70, icon: '🔐', label: 'Цифровий підпис', color: '#10B981' }
+              ],
+              onWin: () => completeStage(130, 'Кібер-Захисник Контенту', 'Авторські права під надійним замком! Жоден бот не привласнить твій дизайн.', 'Позначка CC-BY дозволяє поширювати твір за умови обов’язкового зазначення імені автора.')
+            });
+          }
+        },
+        // 3.7 [Фактчекінг та Медіаграмотність]
+        {
+          type: '🧠 МЕДІАГРАМОТНІСТЬ',
+          title: '7. Фактчекінг: Відсій клікбейт і дипфейки',
+          mentor: 'У редакцію студентського медіа надійшли 3 гарячі «сенсації». Професійний медійник ніколи не публікує фейки! Обери єдину ПРАВДИВУ та перевірену новину.',
+          hint: 'Новини зі словами «ШОК! СЕНСАЦІЯ! РОЗДАЮТЬ ПО 100 000 ГРН ЗА РЕПОСТ» — це класичний клікбейт і шахрайство.',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-3">
+                <button onclick="checkNews(false)" class="w-full p-4 rounded-2xl bg-nureDark hover:border-nureCyan border border-white/15 text-left transition">
+                  <div class="text-xs font-mono text-rose-400">НОВИНА #1</div>
+                  <div class="font-bold text-white">«ШОК!!1 Вчені довели, що монітори заряджаються від кактусів, якщо натиснути Alt+F4!»</div>
+                </button>
+                <button onclick="checkNews(true)" class="w-full p-4 rounded-2xl bg-nureDark hover:border-nureCyan border border-white/15 text-left transition">
+                  <div class="text-xs font-mono text-emerald-400">НОВИНА #2</div>
+                  <div class="font-bold text-white">«На кафедрі медіасистем та технологій ХНУРЕ студенти спеціальності G20 створюють інтерактивні мультимедійні видання та WebAR-проєкти.»</div>
+                </button>
+                <button onclick="checkNews(false)" class="w-full p-4 rounded-2xl bg-nureDark hover:border-nureCyan border border-white/15 text-left transition">
+                  <div class="text-xs font-mono text-rose-400">НОВИНА #3</div>
+                  <div class="font-bold text-white">«ТЕРМІНОВО! Перешли це повідомлення 20 друзям, і твій Paint перетвориться на Photoshop!»</div>
+                </button>
+              </div>
+            `;
+            window.checkNews = isTrue => {
+              if (isTrue) {
+                completeStage(100, 'Майстер Фактчекінгу', 'Репутація редакції врятована! Клікбейт полетів у кошик, а правда вийшла в ефір.', 'Головне правило фактчекінгу: перевіряй першоджерело, критично оцінюй емоційні заголовки та звіряй факти у 2–3 незалежних джерелах.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.8 [Крос-медіа конвертер]
+        {
+          type: '📐 КРОС-МЕДІА ФОРМАТИ',
+          title: '8. Крос-медіа адаптер: 9:16, 4:5 та 16:9',
+          mentor: 'Один і той самий постер потрібно випустити у Stories/TikTok, у стрічку Instagram та на банер YouTube! Співвіднеси правильні пропорції екранів.',
+          hint: 'Вертикальний TikTok/Reels = 9:16; Пост у стрічку = 4:5; Широкий YouTube/Сайт = 16:9.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                  <div class="font-bold text-white">📱 TikTok / Reels / Stories</div>
+                  <select id="ar-tt" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="169">16:9 (Горизонтальний)</option>
+                    <option value="916">9:16 (Вертикальний фулскрін)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                  <div class="font-bold text-white">🖼️ Пост у стрічку соцмереж</div>
+                  <select id="ar-ig" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="45">4:5 (Вертикальний портрет)</option>
+                    <option value="219">21:9 (Кінотеатр)</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 space-y-2">
+                  <div class="font-bold text-white">💻 Банер на сайт та YouTube</div>
+                  <select id="ar-yt" class="w-full p-2 rounded-lg bg-nureCard border border-white/20 text-xs">
+                    <option value="916">9:16 (Вузька смужка)</option>
+                    <option value="169">16:9 (Широкоформатний)</option>
+                  </select>
+                </div>
+              </div>
+              <button id="btn-ratio-ok" class="mt-4 w-full py-3 rounded-xl bg-nureCyan text-nureDark font-extrabold text-sm">✓ АДАПТУВАТИ ПІД УСІ ПЛАТФОРМИ</button>
+            `;
+            document.getElementById('btn-ratio-ok').onclick = () => {
+              if (document.getElementById('ar-tt').value === '916' &&
+                  document.getElementById('ar-ig').value === '45' &&
+                  document.getElementById('ar-yt').value === '169') {
+                completeStage(105, 'Крос-Медіа Гуру', 'Жодна голова в кадрі не обрізана! Контент ідеально виглядає на будь-якому екрані.', 'Проєктування макета одразу під різні співвідношення сторін називається адаптивною композицією.');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.9 [SEO, теги та доступність (Alt-тексти)]
+        {
+          type: '♿ ДОСТУПНІСТЬ І SEO',
+          title: '9. Напиши правильний Alt-опис для зображення',
+          mentor: 'Незрячі користувачі слухають сайти через програму-скрінрідер, а пошуковик Google «читає» картинки через атрибут alt="...". Обери змістовний Alt-опис замість сміттєвого «IMG_8842.jpg»!',
+          hint: 'Правильний Alt-текст лаконічно описує, що зображено на фото по суті.',
+          render(box) {
+            box.innerHTML = `
+              <div class="space-y-3">
+                <div class="p-4 rounded-2xl bg-nureDark border border-white/15 flex items-center gap-4">
+                  <div class="text-4xl">🎓🖨️</div>
+                  <div class="text-xs font-mono text-slate-400">Файл: <span class="text-white">photo_final_new_2.jpg</span></div>
+                </div>
+                <button onclick="checkAlt(false)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left font-mono text-xs">
+                  alt="photo_final_new_2.jpg"
+                </button>
+                <button onclick="checkAlt(true)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left font-mono text-xs">
+                  alt="Студенти спеціальності G20 ХНУРЕ калібрують колірний профіль у медіалабораторії"
+                </button>
+                <button onclick="checkAlt(false)" class="w-full p-3.5 rounded-xl bg-nureDark hover:border-nureCyan border border-white/15 text-left font-mono text-xs">
+                  alt="картинка фотографія красиво дизайн скачати безкоштовно"
+                </button>
+              </div>
+            `;
+            window.checkAlt = ok => {
+              if (ok) {
+                completeStage(100, 'Амбасадор Інклюзивного Вебу', 'Чудово! І скрінрідери озвучать зміст фото, і пошуковики піднімуть статтю в ТОП!', 'Атрибут alt (альтернативний текст) — базовий стандарт цифрової доступності (Accessibility / A11y).');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        },
+        // 3.10 [Гранд-фінал: Запуск медіа-екосистеми G20]
+        {
+          type: '🏆 ГРАНД-ФІНАЛ МІСІЇ 3',
+          title: '10. Запуск єдиної медіа-екосистеми ХНУРЕ G20!',
+          mentor: 'Фінальний акорд! Об’єднай усі 3 канали в одну екосистему: Друкований журнал (PDF/X-4), Веб-портал (sRGB + WebP) та AR-шар (WebAR). Активуй усі модулі і тисни РЕЛІЗ!',
+          hint: 'Обери правильні технології для кожного з трьох стовпів медіа-екосистеми G20.',
+          render(box) {
+            box.innerHTML = `
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureCyan/40 space-y-2">
+                  <div class="text-xs font-mono text-nureCyan">1. ДРУКОВАНА ВЕРСІЯ</div>
+                  <select id="eco-print" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-xs font-bold">
+                    <option value="ok">CMYK + 300 DPI + PDF/X-4</option>
+                    <option value="bad">RGB + 72 DPI + Paint</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureMagenta/40 space-y-2">
+                  <div class="text-xs font-mono text-nureMagenta">2. ВЕБ-ПОРТАЛ</div>
+                  <select id="eco-web" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-xs font-bold">
+                    <option value="bad">Важкий TIFF без адаптиву</option>
+                    <option value="ok">sRGB + WebP + Mobile-First</option>
+                  </select>
+                </div>
+                <div class="p-4 rounded-2xl bg-nureDark border border-nureYellow/40 space-y-2">
+                  <div class="text-xs font-mono text-nureYellow">3. ІНТЕРАКТИВНИЙ AR</div>
+                  <select id="eco-ar" class="w-full p-2.5 rounded-xl bg-nureCard border border-white/20 text-xs font-bold">
+                    <option value="ok">WebAR-тригери + 3D-сцени</option>
+                    <option value="bad">Статичний QR без посилання</option>
+                  </select>
+                </div>
+              </div>
+              <button id="btn-grand-final" class="mt-5 w-full py-4 rounded-xl bg-gradient-to-r from-nureCyan via-nureYellow to-nureMagenta text-nureDark font-black text-base shadow-xl">
+                🌟 ЗАПУСТИТИ МЕДІА-ЕКОСИСТЕМУ ХНУРЕ G20!
+              </button>
+            `;
+            document.getElementById('btn-grand-final').onclick = () => {
+              if (document.getElementById('eco-print').value === 'ok' &&
+                  document.getElementById('eco-web').value === 'ok' &&
+                  document.getElementById('eco-ar').value === 'ok') {
+                completeStage(160, 'Легенда Кафедри МСТ', 'ФЕЄРИЧНИЙ ФІНАЛ! Ти успішно запустив крос-медійний проєкт рівня провідних світових видавництв!', 'На спеціальності G20 «Видавництво та поліграфія» у ХНУРЕ ти навчишся створювати саме такі комплексні медіапродукти!');
+              } else {
+                sfx('hit');
+              }
+            };
+          }
+        }
+      ]
+    };
+
+    // ------------------------------------------------------------------------
+    // 6. ЗАВАНТАЖЕННЯ КОНКРЕТНОГО ЕТАПУ
+    // ------------------------------------------------------------------------
+    function loadStage(idx) {
+      state.currentStageIndex = idx;
+      state.stageStartSeconds = state.missionSeconds;
+      renderHudDots();
+
+      const stage = MISSIONS_DATA[state.currentMission][idx];
+      document.getElementById('stage-type-badge').textContent = stage.type;
+      document.getElementById('stage-title').textContent = stage.title;
+      document.getElementById('stage-mentor-msg').textContent = stage.mentor;
+
+      const workspace = document.getElementById('stage-workspace');
+      stage.render(workspace);
+    }
+
+    // Ініціалізація стартового екрана
+    updateHomeStats();
+  </script>
+</body>
+</html>
